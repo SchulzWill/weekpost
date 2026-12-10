@@ -211,6 +211,19 @@ describe("subrequest budget (Workers Free: 50 per invocation)", () => {
     expect(s.used() + (MAINTENANCE_SUBREQUESTS - 2)).toBeLessThanOrEqual(50); // the test's maintenance is 2 of the 6 reserved
   });
 
+  it("two Stories on the slow path plus one token renewal stay within 50, each well under the per-post reserve", async () => {
+    const story = (id: string, i: number) => post({ postId: id, type: "story", media: [`2026-W42/${id}/main/story.jpg`], publishMode: "auto", fallbackAt: null, publishAtMs: i });
+    const s = counted([story("s1", 0), story("s2", 1)], true);
+    s.db.tokensRows[0]!.expiresAt = new Date(NOW + 20 * DAY).toISOString();
+    const out = await run({}, s.deps);
+    expect(out.claimed).toBe(2);
+    expect(s.db.rows.map((r) => r.status)).toEqual(["published", "published"]);
+    expect(s.meta.publishCount).toBe(2);
+    expect(s.used() + (MAINTENANCE_SUBREQUESTS - 2)).toBeLessThanOrEqual(50);
+    const fixed = 1 /* tokens */ + 2 /* renewal */ + 1 /* claim */ + 1 /* duePurge */ + 1 /* stuck */;
+    expect((s.used() - fixed) / 2).toBe(10); // sign 1 + container 1 + store 1 + 3 checks + publish 1 + permalink 1 + record 2
+  });
+
   it("two renewals leave room for one carousel only, and the slow path still stays within 50", async () => {
     const s = counted([carousel("a"), carousel("b")].map((p, i) => ({ ...p, publishAtMs: i })), true);
     for (const t of s.db.tokensRows) t.expiresAt = new Date(NOW + 20 * DAY).toISOString();

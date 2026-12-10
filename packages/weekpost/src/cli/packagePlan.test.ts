@@ -48,10 +48,10 @@ describe("packagePlan: Story", () => {
     expect(plan({ storyMode: "manual", fallbackAfterMinutes: null }, { publish: [art[0]], manual: art[1] }).texts["time.txt"]).toContain("publishing: post it by hand with the link sticker\n");
   });
 
-  it("copies the published art of an auto Story and says to post it by hand", () => {
+  it("copies the published art of an auto Story and says weekpost publishes it", () => {
     const item = plan({ storyMode: "auto" }, { files: [art[0]], publish: [art[0]], sha256: { [art[0]]: H } });
     expect(item.files).toEqual([{ from: art[0], to: "story.jpg" }]);
-    expect(item.texts["time.txt"]).toContain("weekpost does not post Stories yet; post it by hand");
+    expect(item.texts["time.txt"]).toContain("weekpost publishes it at its time, without a link sticker");
   });
 });
 

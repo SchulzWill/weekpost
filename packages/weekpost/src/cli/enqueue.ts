@@ -159,7 +159,7 @@ export async function runEnqueue(args: string[], out: Out = console, cwd = proce
   }
 
   // 1. Plan every week before writing anything.
-  const plans: { week: string; rows: PlannedRow[]; uploads: Upload[]; skippedAccounts: string[]; warnings: string[]; weekDir: string; hashes: Record<string, string>; ctx: PlanContext }[] = [];
+  const plans: { week: string; rows: PlannedRow[]; uploads: Upload[]; skippedAccounts: string[]; weekDir: string; hashes: Record<string, string>; ctx: PlanContext }[] = [];
   for (const week of weeks) {
     const { weeks: loaded, issues } = checkContent(contentRoot, config, week);
     const errors = issues.filter((i) => i.level === "error");
@@ -173,7 +173,6 @@ export async function runEnqueue(args: string[], out: Out = console, cwd = proce
       const manifest = loadManifest(weekDir, week);
       const hashes = hashFiles(weekDir, manifest);
       const planned = planWeek({ week, posts: loaded[0].posts, manifest, fileHashes: hashes, config, enqueueAccounts: loaded[0].enqueueAccounts });
-      for (const w of planned.warnings) out.log(`warning ${week}: ${w}`);
       if (loaded[0].enqueueAccounts) out.log(`${week}: enqueue_accounts = ${loaded[0].enqueueAccounts.join(", ")}`);
       const ctx: PlanContext = { postAccounts: Object.fromEntries(loaded[0].posts.map((p) => [p.id, p.accounts])), skippedAccounts: planned.skippedAccounts };
       plans.push({ week, ...planned, weekDir, hashes, ctx });

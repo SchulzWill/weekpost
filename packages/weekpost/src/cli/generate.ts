@@ -134,7 +134,7 @@ export async function runGenerate(args: string[], out: Out = console, cwd = proc
       const text = post.story.text[acc] ?? "";
       const link = post.link?.[acc] ?? "";
       if (mode === "auto") {
-        entry.accounts[acc] = { files: [rel(art)], publish: [rel(art)], sha256: pin([rel(art)]), caption: `${text}\n\n[auto Story: weekpost does not post Stories yet; post it by hand.]` };
+        entry.accounts[acc] = { files: [rel(art)], publish: [rel(art)], sha256: pin([rel(art)]), caption: `${text}\n\n[auto Story: weekpost publishes the image at its time, without a link sticker or caption.]` };
         continue;
       }
       // The version for posting by hand keeps the strip free for the link sticker.

@@ -54,7 +54,7 @@ export type NewRow = Pick<
   QueueRow,
   "postId" | "account" | "type" | "week" | "publishAt" | "caption" | "media" | "cover" | "link" | "contentHash" | "mediaHash"
 > & Partial<SourceStamp> & {
-  /** Stories are published by hand, so they enter as `manual`. Default: `scheduled`. */
+  /** A manual Story enters as `manual`; an auto Story as `scheduled`. Default: `scheduled`. */
   status?: "scheduled" | "manual";
   /** Left out, the database decides: `manual` for a Story, `auto` for the rest. */
   publishMode?: PublishMode;

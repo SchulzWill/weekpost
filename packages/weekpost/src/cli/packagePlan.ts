@@ -12,7 +12,7 @@ const baseName = (file: string) => file.split("/").pop()!;
 // Story only: how it goes out, in one line for time.txt (empty for other posts, so they stay as they were).
 function storyLine(post: Manifest["posts"][number], time: string): string {
   if (post.type !== "story") return "";
-  if (post.storyMode === "auto") return "publishing: weekpost does not post Stories yet; post it by hand\n";
+  if (post.storyMode === "auto") return "publishing: weekpost publishes it at its time, without a link sticker\n";
   if (post.fallbackAfterMinutes == null) return "publishing: post it by hand with the link sticker\n";
   return `publishing: ${manualStoryNote(time, post.fallbackAfterMinutes)}\n`;
 }

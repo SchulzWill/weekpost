@@ -41,7 +41,7 @@ function storyBadge(p: Manifest["posts"][number], time: string): string {
   if (p.type !== "story" || !p.storyMode) return "";
   const text =
     p.storyMode === "auto"
-      ? "auto: weekpost does not post Stories yet, post it by hand"
+      ? "auto: weekpost publishes it at its time, without a link sticker"
       : p.fallbackAfterMinutes == null
         ? "manual: post it by hand with the link sticker"
         : `manual: ${manualStoryNote(time, p.fallbackAfterMinutes)}`;

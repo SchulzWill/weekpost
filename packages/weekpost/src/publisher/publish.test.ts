@@ -203,12 +203,65 @@ describe("failures", () => {
     expect(db.rows[0]!.lastError).toContain("[token]");
     expect(JSON.stringify(db.rows) + logs.join("\n")).not.toContain(TOKEN);
   });
+});
 
-  it("a Story is never published by the API", async () => {
-    const { db, meta, deps } = setup([post({ postId: "s", type: "story" })]);
+describe("Stories", () => {
+  const story = (over: Partial<ReturnType<typeof post>> = {}) =>
+    post({ postId: "s", type: "story", media: ["2026-W42/s/main/story.jpg"], caption: "Story caption", publishMode: "auto", fallbackAt: null, ...over });
+
+  it("an auto Story: one STORIES container with the image and no caption, published once, with media id and permalink", async () => {
+    const { db, meta, logs, run } = setup([story()]);
+    expect((await run()).outcomes).toEqual(["published"]);
+    const creates = meta.calls.filter((c) => c.path.endsWith("/media"));
+    expect(creates).toHaveLength(1);
+    expect(creates[0]!.params).toEqual({ media_type: "STORIES", image_url: "https://signed.example/2026-W42/s/main/story.jpg?token=abc" });
+    expect(meta.publishCount).toBe(1);
+    expect(db.rows[0]).toMatchObject({ status: "published", containerId: "cont-1", mediaId: "media-1", permalink: "https://www.instagram.com/p/media-1/" });
+    expect(logs.some((l) => l.startsWith("story_fallback"))).toBe(false);
+  });
+
+  it("a Story whose permalink read fails still closes as published", async () => {
+    const { db, meta, run } = setup([story()]);
+    meta.failNext = { match: /\/media-1$/, body: { error: { message: "temporarily unavailable", code: 2 } }, status: 500 };
+    expect((await run()).outcomes).toEqual(["published"]);
+    expect(db.rows[0]).toMatchObject({ status: "published", mediaId: "media-1", permalink: null });
+    expect(meta.publishCount).toBe(1);
+  });
+
+  it("the container is recorded before the wait: a run cut off mid-wait resumes it without a second container or publish", async () => {
+    const { db, meta, deps, run } = setup([story()]);
+    meta.defaultScript = ["IN_PROGRESS", "FINISHED"];
     const [claimed] = await db.claim(1);
-    expect(await processPost(claimed!, token("main"), deps)).toBe("retry");
-    expect(meta.calls).toHaveLength(0);
-    expect(db.rows[0]!.lastError).toContain("published by hand");
+    // The run is cut off right after the first status check (IN_PROGRESS).
+    const cut = { ...deps, sleep: async () => { throw new Error("worker killed"); } };
+    expect(await processPost(claimed!, token("main"), cut)).toBe("retry");
+    expect(db.rows[0]).toMatchObject({ status: "scheduled", containerId: "cont-1" });
+    expect(meta.publishCount).toBe(0);
+    db.rows[0]!.nextAttemptMs = 0; // the retry is due
+    expect((await run()).outcomes).toEqual(["published"]);
+    expect(meta.calls.filter((c) => c.path.endsWith("/media"))).toHaveLength(1);
+    expect(meta.publishCount).toBe(1);
+    expect(db.rows[0]).toMatchObject({ status: "published", containerId: "cont-1", mediaId: "media-1" });
+  });
+
+  it("a Story container already PUBLISHED closes without publishing again", async () => {
+    const { db, meta, run } = setup([story({ containerId: "cont-9" })]);
+    meta.containers.set("cont-9", { script: ["PUBLISHED"], published: "media-9" });
+    expect((await run()).outcomes).toEqual(["published"]);
+    expect(meta.publishCount).toBe(0);
+    expect(meta.calls.filter((c) => c.path.endsWith("/media"))).toHaveLength(0);
+    expect(db.rows[0]!.status).toBe("published");
+  });
+
+  it("a manual Story that reaches the publisher goes out by its fallback and logs story_fallback", async () => {
+    // A fallback that failed once is back in the queue as scheduled with the manual mode.
+    const { db, meta, logs, run } = setup([story({ publishMode: "manual", fallbackAt: "2026-10-13T09:00:00.000Z" })]);
+    expect((await run()).outcomes).toEqual(["published"]);
+    expect(meta.publishCount).toBe(1);
+    expect(db.rows[0]!.status).toBe("published");
+    const i = logs.findIndex((l) => l.startsWith("story_fallback"));
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(logs[i]).toContain('"fallbackAt":"2026-10-13T09:00:00.000Z"');
+    expect(i).toBeLessThan(logs.findIndex((l) => l.startsWith("container_created")));
   });
 });

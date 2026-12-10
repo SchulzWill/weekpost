@@ -26,14 +26,6 @@ export function mediaHashOf(publishHashes: string[], coverHash: string | null): 
   return createHash("sha256").update(`${publishHashes.join(",")}|${coverHash ?? ""}`).digest("hex");
 }
 
-/**
- * Whether the publisher posts auto Stories itself. It does not yet (it refuses every Story), so an auto Story is queued as a
- * manual one with no deadline and the week gets a warning. Turning real auto Stories on is changing this to true.
- */
-export const AUTO_STORIES_PUBLISHED = false;
-export const autoStoriesPublished = (): boolean => AUTO_STORIES_PUBLISHED;
-export const autoStoryWarning = (postId: string) => `${postId}: auto Stories are not published by weekpost yet; queued as manual: post it by hand (see \`package\`)`;
-
 export class PlanError extends Error {
   constructor(readonly problems: string[]) {
     super(`the manifest does not match the merged content:\n- ${problems.join("\n- ")}`);
@@ -73,13 +65,12 @@ export interface PlanInput {
   enqueueAccounts?: string[];
 }
 
-export function planWeek(input: PlanInput, autoPublished: () => boolean = autoStoriesPublished): { rows: PlannedRow[]; uploads: Upload[]; skippedAccounts: SkippedAccount[]; warnings: string[] } {
+export function planWeek(input: PlanInput): { rows: PlannedRow[]; uploads: Upload[]; skippedAccounts: SkippedAccount[] } {
   const { week, posts, manifest, fileHashes, config, enqueueAccounts } = input;
   const problems: string[] = [];
   const rows: PlannedRow[] = [];
   const uploads: Upload[] = [];
   const skippedAccounts: string[] = [];
-  const warnings: string[] = [];
   if (manifest.week !== week) problems.push(`the manifest is for week ${manifest.week}, not ${week}`);
 
   for (const post of posts) {
@@ -107,9 +98,6 @@ export function planWeek(input: PlanInput, autoPublished: () => boolean = autoSt
       problems.push(`${post.id}: the Story mode changed since the preview: run generate again (${entry.storyMode ?? "manual"} in the manifest, ${mode} now)`);
       continue;
     }
-    // The mode the queue gets: until the publisher posts Stories, an auto Story is posted by hand.
-    const queuedMode = mode === "auto" && !autoPublished() ? "manual" : mode;
-    if (mode === "auto" && queuedMode === "manual") warnings.push(autoStoryWarning(post.id));
 
     for (const acc of accounts) {
       const where = `${post.id}/${acc}`;
@@ -162,14 +150,14 @@ export function planWeek(input: PlanInput, autoPublished: () => boolean = autoSt
         caption, media: media.publish.map(to), cover: cover ? to(cover) : null,
         link: post.link?.[acc] ?? null, contentHash: hash,
         mediaHash: mediaHashOf(media.publish.map((f) => fileHashes[f]), cover ? fileHashes[cover] : null),
-        ...(queuedMode === "manual"
-          ? { status: "manual" as const, publishMode: "manual" as const, fallbackAt: mode === "auto" || fallbackMin == null ? null : new Date(new Date(publishAt).getTime() + fallbackMin * 60_000).toISOString() }
+        ...(mode === "manual"
+          ? { status: "manual" as const, publishMode: "manual" as const, fallbackAt: fallbackMin == null ? null : new Date(new Date(publishAt).getTime() + fallbackMin * 60_000).toISOString() }
           : { ...(post.type === "story" ? { status: "scheduled" as const } : {}), publishMode: "auto" as const, fallbackAt: null }),
       });
     }
   }
   if (problems.length) throw new PlanError(problems);
-  return { rows, uploads, skippedAccounts, warnings };
+  return { rows, uploads, skippedAccounts };
 }
 
 const key = (r: { postId: string; account: string }) => `${r.postId}/${r.account}`;

@@ -119,6 +119,17 @@ export class InstagramGraph {
     });
   }
 
+  /**
+   * Story container: `media_type=STORIES` with the image, and no caption (Meta accepts the field on a Story container but
+   * does not keep it). `media` is an object so a video Story can be added without changing the signature. Stickers
+   * (link, poll, location) cannot be published through the API. `media_publish` returns only the id; the permalink comes
+   * from the same `GET` as the other types. Same parameters on both hosts.
+   * https://developers.facebook.com/docs/instagram-platform/content-publishing (Story posts)
+   */
+  createStory(igUserId: string, token: string, media: { imageUrl: string }) {
+    return this.create(igUserId, token, { media_type: "STORIES", image_url: media.imageUrl });
+  }
+
   async status(containerId: string, token: string): Promise<ContainerStatus> {
     const body = await this.call("GET", this.url(containerId), token, { fields: "status_code" });
     return body.status_code as ContainerStatus;
