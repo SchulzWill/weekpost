@@ -10,8 +10,8 @@
 -- without it, and a default of 'auto' would turn that manual Story into an automatic one. A BEFORE INSERT trigger
 -- fills it instead (a Story is manual, anything else auto).
 --
--- `weekpost_claim` is intentionally unchanged here. A later version will teach it to claim `manual` rows whose
--- `fallback_at` has passed.
+-- `weekpost_claim` also takes a `manual` row once its `fallback_at` has passed: the operator did not post it by hand
+-- in time, so the Worker publishes it without the sticker. A `manual` row without `fallback_at` is never claimed.
 --
 -- Run it once, after 0006_token_login.sql. Plain Postgres. The new functions get their own grants at the end.
 
@@ -76,6 +76,30 @@ begin
   new.updated_at := now();
   return new;
 end;
+$$;
+
+-- Same claim as 0001, plus the fallback: a `manual` row whose `fallback_at` has passed. Due instant first: a
+-- scheduled row is due at publish_at, a manual one at fallback_at. A failed fallback comes back as `scheduled` with
+-- publish_mode = 'manual' and is retried by the first clause, with its backoff.
+create or replace function public.weekpost_claim(p_limit int)
+returns setof public.weekpost_posts
+language sql
+security invoker
+set search_path = ''
+as $$
+  update public.weekpost_posts p
+    set status = 'publishing', attempts = p.attempts + 1, claimed_at = now()
+    from (
+      select post_id, account from public.weekpost_posts
+        where (status = 'scheduled' and publish_at <= now()
+            and (next_attempt_at is null or next_attempt_at <= now()))
+          or (status = 'manual' and fallback_at <= now())
+        order by coalesce(fallback_at, publish_at)
+        limit greatest(least(p_limit, 50), 0)
+        for update skip locked
+    ) due
+    where p.post_id = due.post_id and p.account = due.account
+    returning p.*;
 $$;
 
 -- `weekpost restore`: undoes a cancel. A manual post goes back to `manual`, the others to `scheduled`, with a clean slate.

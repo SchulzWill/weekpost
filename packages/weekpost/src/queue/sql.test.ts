@@ -883,6 +883,46 @@ describe("0007_stories.sql", () => {
     expect((await mode(c, "2026-10-26-tip-a")).status).toBe("publishing");
   });
 
+  it("weekpost_claim takes a manual Story only once its fallback_at has passed, never one without fallback_at", async () => {
+    const c = await freshDb();
+    const story = (id: string) => insertPost(c, id, { type: "story", media: JSON.stringify(["s.jpg"]) });
+    await story("2026-10-27-story-none");
+    await story("2026-10-27-story-later");
+    await story("2026-10-27-story-due");
+    await c.query("update public.weekpost_posts set status = 'manual'");
+    await c.query("update public.weekpost_posts set fallback_at = now() + interval '1 hour' where post_id = '2026-10-27-story-later'");
+    await c.query("update public.weekpost_posts set fallback_at = now() - interval '1 minute' where post_id = '2026-10-27-story-due'");
+    const { rows } = await c.query("select post_id, status, attempts from public.weekpost_claim(10)");
+    expect(rows).toEqual([{ post_id: "2026-10-27-story-due", status: "publishing", attempts: 1 }]);
+    expect((await mode(c, "2026-10-27-story-none")).status).toBe("manual");
+    expect((await mode(c, "2026-10-27-story-later")).status).toBe("manual");
+    expect((await c.query("select * from public.weekpost_claim(10)")).rows).toEqual([]);
+  });
+
+  it("weekpost_claim orders by the due instant: fallback_at for a manual row, publish_at for the rest", async () => {
+    const c = await freshDb();
+    await insertPost(c, "2026-10-26-tip-a", { publish_at: "2020-01-01T01:00:00Z" });
+    await insertPost(c, STORY, { type: "story", media: JSON.stringify(["s.jpg"]), publish_at: "2019-12-31T00:00:00Z" });
+    await c.query("update public.weekpost_posts set status = 'manual', fallback_at = '2020-01-01T02:00:00Z' where post_id = $1", [STORY]);
+    expect((await c.query("select post_id from public.weekpost_claim(1)")).rows).toEqual([{ post_id: "2026-10-26-tip-a" }]);
+    expect((await c.query("select post_id from public.weekpost_claim(1)")).rows).toEqual([{ post_id: STORY }]);
+  });
+
+  it("an overdue manual Story is claimed, fails back to scheduled+manual and is claimed again after the backoff", async () => {
+    const c = await freshDb();
+    await insertPost(c, STORY, { type: "story", media: JSON.stringify(["s.jpg"]) });
+    await c.query("update public.weekpost_posts set status = 'manual', fallback_at = '2020-01-01T00:30:00Z'");
+    expect((await c.query("select post_id from public.weekpost_claim(5)")).rows).toEqual([{ post_id: STORY }]);
+    await c.query("select public.weekpost_mark_failed($1,'en','boom','1 hour')", [STORY]);
+    const row = await mode(c, STORY);
+    expect(row).toMatchObject({ status: "scheduled", publish_mode: "manual", attempts: 1 });
+    expect(row.fallback_at).toEqual(new Date("2020-01-01T00:30:00Z"));
+    expect((await c.query("select * from public.weekpost_claim(5)")).rows).toEqual([]); // still in backoff
+    await c.query("update public.weekpost_posts set next_attempt_at = now() - interval '1 second'");
+    const again = (await c.query("select post_id, status, publish_mode, attempts from public.weekpost_claim(5)")).rows;
+    expect(again).toEqual([{ post_id: STORY, status: "publishing", publish_mode: "manual", attempts: 2 }]);
+  });
+
   it("the new functions are executable by service_role only", async () => {
     for (const r of ROLES) await admin.query(`do $$ begin if not exists (select from pg_roles where rolname = '${r}') then create role ${r} nologin; end if; end $$`);
     const c = await freshDb();
