@@ -21,7 +21,7 @@ import { MANIFEST_VERSION, manifestSchema, sha256File, verifyManifest, type Mani
 import { previewHtml } from "../render/preview.ts";
 import { backgroundArgs, captionCues, chromeHtml, coverSecond, CTA_CARD_SECONDS, ctaCardHtml, cueHtml, mediaDuration, reelArgs, reelOverlays, runFfmpeg, segmentTextHtml, SIZE } from "../render/reel.ts";
 import { storyHtml } from "../render/story.ts";
-import { manualStoryNote, storyMode } from "../content/storyMode.ts";
+import { AUTO_STORY_CAPTION_NOTE, manualStoryNote, storyMode } from "../content/storyMode.ts";
 import { checkContent } from "../content/load.ts";
 import { captionFor } from "../lint/caption.ts";
 import { contentHash } from "../content/hash.ts";
@@ -134,7 +134,7 @@ export async function runGenerate(args: string[], out: Out = console, cwd = proc
       const text = post.story.text[acc] ?? "";
       const link = post.link?.[acc] ?? "";
       if (mode === "auto") {
-        entry.accounts[acc] = { files: [rel(art)], publish: [rel(art)], sha256: pin([rel(art)]), caption: `${text}\n\n[auto Story: weekpost publishes the image at its time, without a link sticker or caption.]` };
+        entry.accounts[acc] = { files: [rel(art)], publish: [rel(art)], sha256: pin([rel(art)]), caption: `${text}\n\n${AUTO_STORY_CAPTION_NOTE}` };
         continue;
       }
       // The version for posting by hand keeps the strip free for the link sticker.

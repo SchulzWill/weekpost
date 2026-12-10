@@ -10,7 +10,7 @@ Day-to-day use: the workflows, the queue commands, topic sources and the Worker 
 | `weekpost-preview` | label `media-ok` on a pull request from a branch of the same repository, and again on every push while the label stays | `OPENROUTER_API_KEY` |
 | `weekpost-enqueue` | push to `main` that touches a week folder, or manually with a pull request number (the job refuses any ref other than `main`) | `WEEKPOST_SUPABASE_URL`, `WEEKPOST_SUPABASE_KEY` (environment `weekpost`) |
 | `weekpost-metrics` | every Monday at 08:00 UTC, or manually (the job refuses any ref other than `main`) | `WEEKPOST_SUPABASE_URL`, `WEEKPOST_SUPABASE_KEY` (environment `weekpost`); optional `WEEKPOST_METRICS_EXTRA_ENV` for your own extra numbers. The token needs `instagram_manage_insights` (Unified login) or `instagram_business_manage_insights` (older apps); without it the issue says so instead of failing |
-| `weekpost-stories` | every hour, or manually (the job refuses any ref other than `main`) | the same two secrets as `weekpost-metrics`. Opens one issue (label `story`) per Story due in the next hour, and closes it once you record the Story as published or canceled with `weekpost resolve`. weekpost does not post the Story; the issue says when and how |
+| `weekpost-stories` | every hour, or manually (the job refuses any ref other than `main`) | the same two secrets as `weekpost-metrics`. Opens one issue (label `story`) per manual Story due in the next hour, and closes it once you record the Story as published or canceled with `weekpost resolve`. weekpost does not post manual Stories; the issue says when and how |
 
 Set up before `weekpost-metrics` existed? Copy `.github/workflows/weekpost-metrics.yml` from the weekpost template (`node_modules/weekpost/template/.github/workflows/weekpost-metrics.yml`) into your repo, then run `gh label create metrics` (or `npx weekpost setup --apply --only=github.label`). `doctor` warns while the file is missing.
 
@@ -38,7 +38,7 @@ npx weekpost resolve <post-id> --account=en --published=<permalink>      # stuck
 npx weekpost resolve <post-id> --account=en --not-published              # stuck in publishing: it did not
 npx weekpost resolve <post-id> --account=en --published                  # manual Story: you already posted it (the link is optional)
 npx weekpost resolve <post-id> --account=en --not-published              # manual Story: cancel it, it will not be posted
-npx weekpost package 2026-W45            # caption, time and media per post, for posting by hand (Stories)
+npx weekpost package 2026-W45            # caption, time and media per post, for posting by hand (manual Stories)
 npx weekpost metrics                     # read Instagram Insights and print the weekly report (writes nothing)
 ```
 
@@ -113,6 +113,32 @@ The Worker logs one JSON line per event. In the Cloudflare dashboard, open the W
 | `ERROR_run` | the whole run failed | read the `error` field; usually a wrong URL or key |
 
 A post that fails but is still retried logs `post_failed` without the `ERROR` prefix. When it fails for good, `status --failed` lists it with the reason. The Worker does not notify you: the weekly metrics issue lists failed posts, and between issues you can run `status --failed` (or `metrics`) after publishing days.
+
+## Stories
+
+Each Story is `auto` or `manual`.
+
+- **`auto`:** the Worker posts the image at its scheduled time. Meta's API cannot add a link sticker and Stories carry no caption, so the image shows your CTA instead ("link in bio"). Nothing to do by hand.
+- **`manual`** (the default): you post it by hand with the link sticker. The `weekpost-stories` workflow opens an issue about an hour before, `package` gives you the files, and `resolve --published` closes it. With a fallback time, weekpost posts it itself (without the sticker) if you have not resolved it by then.
+
+Where to set it:
+
+```ts
+// weekpost.config.ts: the default for every Story
+stories: {
+  publish: "manual",          // or "auto"
+  fallbackAfterMinutes: null, // manual only: minutes after the Story's time (15 to 1380), or null for no fallback
+}
+```
+
+```yaml
+# posts.yaml: one Story
+story:
+  text: { en: "..." }
+  publish: auto               # overrides stories.publish
+```
+
+Run `generate` again after you change a Story's mode: the art differs. Stories count toward the account's publishing limit on Instagram (100 API posts per 24 hours), like any other post.
 
 ## Limits
 

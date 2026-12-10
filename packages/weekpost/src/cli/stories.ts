@@ -1,5 +1,5 @@
 // weekpost stories --remind [--issue] [--json] [--repo=<owner/name>] [--project=<dir>]
-// weekpost does not post Stories: you post each one by hand, with the link sticker. This command reminds you. It lists the
+// weekpost does not post manual Stories: you post each one by hand, with the link sticker. This command reminds you. It lists the
 // manual Stories that are due within the next hour, or were due in the last 24 hours and are still unresolved (a late or
 // skipped run loses nothing), and prints what to do for each. `--issue` also opens one GitHub issue
 // per Story (label `story`, one per post and account) and closes the issue of a Story you have since settled (published
@@ -33,7 +33,7 @@ export function storyIssueBody(r: QueueRow, zone: string | undefined): string {
   const at = `${formatLocal(r.publishAt, zone)} ${zone ?? "UTC"}`;
   const key = `${r.postId} --account=${r.account}`;
   return [
-    `Post this Story by hand at **${at}**. weekpost does not post Stories.`,
+    `Post this Story by hand at **${at}**, with the link sticker. weekpost does not post manual Stories.`,
     "",
     `- Post: \`${r.postId}\` (account \`${r.account}\`)`,
     `- Link to put on the link sticker: ${codeLink(r.link)}`,

@@ -74,7 +74,7 @@ flowchart LR
 | GitHub workflows: check on every pull request, preview on a label, enqueue on merge | available, copied into your repo by `init` |
 | Queue and day-to-day operation without SQL (`status`, `cancel`, `restore`, `reschedule`, `resolve`, `package`) | available |
 | Worker that publishes feed posts and Reels on schedule | available, copied into your repo by `init` |
-| Stories | queued as `manual`: weekpost never publishes them, `package` gives you the files and caption to post by hand |
+| Stories | `auto`: the Worker posts the image at its time, with no caption and no link sticker. `manual` (the default): you post it by hand with the sticker, after a reminder issue. See [Stories](docs/operate.md#stories) |
 | Guided setup (`init`, `setup`, `token`, `doctor`, `first-post`) | available |
 | Topic sources for the agent (`sources pull`, `ideasFile`) | available |
 | Agent files for Claude Code and Codex | available; Claude Code is the one tested |
@@ -169,7 +169,7 @@ It is told not to add the preview label, merge or touch the queue, and four barr
 Not yet. Instagram only, through Meta's Instagram API (Unified login for new apps, Instagram login for older ones).
 
 **Does it publish Stories?**
-No. weekpost queues them as `manual`, opens a GitHub issue (label `story`) about an hour before each one, and `package` gives you the files and caption to post by hand.
+Yes, if you set them to `auto`: the Worker posts the image at its time, with no caption and no link sticker (the image shows your CTA). `manual` Stories (the default) keep the link sticker: weekpost opens a GitHub issue (label `story`) about an hour before each one, `package` gives you the files, and you post it by hand. A manual Story can have a fallback time, after which weekpost posts it without the sticker. See [Stories](docs/operate.md#stories).
 
 **Does my data go to a weekpost server?**
 No. There is none. Your content lives in your repo, the queue in your Supabase project and the Worker in your Cloudflare account. Calls go only to the services you configure: OpenRouter, Supabase, Cloudflare, GitHub and Meta.

@@ -180,7 +180,8 @@ export type PlanOptions = {
  * - `publishing` and `published` rows are never touched (the content is frozen, and Meta may still be reading the media).
  * - A post (new, rewritten or brought back) whose publish time is already past is skipped, not failed: it would go out
  *   at once, in a burst with the others, and one such post must not hold back the rest of the week. `allowPast` queues it
- *   with its own time. Stories are exempt (published by hand), and so is filling in the media hash of an old row.
+ *   with its own time. A manual Story is judged by its fallback time instead (no fallback: exempt), and so is filling in
+ *   the media hash of an old row.
  * - A `canceled` row stays canceled when the operator canceled it (`weekpost cancel`; `weekpost restore` undoes that). One the
  *   enqueue canceled (the post left the YAML) comes back, with the current content, when the YAML has it again.
  *   A restored Story takes the status of the mode the YAML says.

@@ -6,6 +6,13 @@ export function storyMode(post: Extract<Post, { type: "story" }>, config: Pick<W
   return post.story.publish ?? config.stories.publish;
 }
 
+// How an auto Story reads in the package, the preview and the manifest.
+export const AUTO_STORY_NOTE =
+  "weekpost posts this image at its scheduled time, with no caption and no link sticker (the image shows your CTA instead); nothing to do by hand";
+// The note under an auto Story's text in the manifest caption box: the text is in the image, not in a caption.
+export const AUTO_STORY_CAPTION_NOTE =
+  "[auto Story: this text is in the image only; weekpost posts the image at its scheduled time, with no caption and no link sticker.]";
+
 // How a manual Story with a fallback reads in the package, the caption and the preview. Nothing publishes at the fallback time yet.
 export const manualStoryNote = (time: string, minutes: number): string =>
   `post it by hand with the link sticker; weekpost does not post it for you yet (fallback time ${fallbackTime(time, minutes)} is recorded only)`;

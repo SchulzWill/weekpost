@@ -2,7 +2,7 @@
 // image-versus-text "review" flags. Relative paths, so the page opens locally and from any static host.
 // The interface is in English; captions and texts stay in each account's language.
 import { esc } from "./brand.ts";
-import { manualStoryNote } from "../content/storyMode.ts";
+import { AUTO_STORY_NOTE, manualStoryNote } from "../content/storyMode.ts";
 import type { Manifest } from "./manifest.ts";
 
 /** What the page needs from the config to label an account. */
@@ -41,7 +41,7 @@ function storyBadge(p: Manifest["posts"][number], time: string): string {
   if (p.type !== "story" || !p.storyMode) return "";
   const text =
     p.storyMode === "auto"
-      ? "auto: weekpost publishes it at its time, without a link sticker"
+      ? `auto: ${AUTO_STORY_NOTE}`
       : p.fallbackAfterMinutes == null
         ? "manual: post it by hand with the link sticker"
         : `manual: ${manualStoryNote(time, p.fallbackAfterMinutes)}`;
