@@ -80,7 +80,9 @@ $$;
 
 -- Same claim as 0001, plus the fallback: a `manual` row whose `fallback_at` has passed. Due instant first: a
 -- scheduled row is due at publish_at, a manual one at fallback_at. A failed fallback comes back as `scheduled` with
--- publish_mode = 'manual' and is retried by the first clause, with its backoff.
+-- publish_mode = 'manual' and is retried by the first clause, with its backoff; it is due at the earlier of
+-- publish_at and fallback_at (the operator may have moved the fallback before publish_at). fallback_at is null on
+-- every auto row, and least() ignores nulls, so an auto row is still due at publish_at.
 create or replace function public.weekpost_claim(p_limit int)
 returns setof public.weekpost_posts
 language sql
@@ -91,7 +93,7 @@ as $$
     set status = 'publishing', attempts = p.attempts + 1, claimed_at = now()
     from (
       select post_id, account from public.weekpost_posts
-        where (status = 'scheduled' and publish_at <= now()
+        where (status = 'scheduled' and least(publish_at, fallback_at) <= now()
             and (next_attempt_at is null or next_attempt_at <= now()))
           or (status = 'manual' and fallback_at <= now())
         order by coalesce(fallback_at, publish_at)

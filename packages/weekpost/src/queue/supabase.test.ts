@@ -511,6 +511,22 @@ describe("story publish modes (migration 0007)", () => {
     expect(body(back.calls[0]!)).toMatchObject({ status: "manual", publish_mode: "manual" });
   });
 
+  it("a mode switch starts the attempt count and backoff over, in either direction", async () => {
+    const toManual = seq([raw({ status: "manual" })]);
+    await toManual.db.updateContent(K, { ...c, status: "manual" }, { mode: { from: "scheduled", publishMode: "manual", fallbackAt: "2026-10-26T12:30:00Z" } });
+    expect(body(toManual.calls[0]!)).toMatchObject({ attempts: 0, next_attempt_at: null });
+    const toAuto = seq([raw({ status: "scheduled" })]);
+    await toAuto.db.updateContent(K, { ...c, status: "scheduled" }, { mode: { from: "scheduled", publishMode: "auto", fallbackAt: null } });
+    expect(body(toAuto.calls[0]!)).toMatchObject({ attempts: 0, next_attempt_at: null });
+  });
+
+  it("a content edit without a mode switch leaves attempts and backoff alone", async () => {
+    const { db, calls } = seq([raw({ status: "scheduled" })]);
+    await db.updateContent(K, { ...c, status: "scheduled" });
+    expect(body(calls[0]!)).not.toHaveProperty("attempts");
+    expect(body(calls[0]!)).not.toHaveProperty("next_attempt_at");
+  });
+
   it("a mode switch that matches no row says the row changed since it was read", async () => {
     await expect(seq([]).db.updateContent(K, { ...c, status: "scheduled" }, { mode: { from: "manual", publishMode: "auto", fallbackAt: null } }))
       .rejects.toThrow("changed since it was read");
