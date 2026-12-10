@@ -2,7 +2,7 @@
 
 Your coding agent writes a week of Instagram posts in a pull request. You approve the exact preview once. A worker in your own account publishes it on schedule.
 
-For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram. About ten minutes of review and under a dollar of AI media per week.
+For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram (except [manual Stories](docs/operate.md#stories)). About ten minutes of review and under a dollar of AI media per week.
 
 [![CI](https://github.com/SchulzWill/weekpost/actions/workflows/ci.yml/badge.svg)](https://github.com/SchulzWill/weekpost/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -73,8 +73,8 @@ flowchart LR
 | Generate media and the preview page (`generate`, `--fake-media`) | available |
 | GitHub workflows: check on every pull request, preview on a label, enqueue on merge | available, copied into your repo by `init` |
 | Queue and day-to-day operation without SQL (`status`, `cancel`, `restore`, `reschedule`, `resolve`, `package`) | available |
-| Worker that publishes feed posts and Reels on schedule | available, copied into your repo by `init` |
-| Stories | `auto`: the Worker posts the image at its time, with no caption and no link sticker. `manual` (the default): you post it by hand with the sticker, after a reminder issue. See [Stories](docs/operate.md#stories) |
+| Worker that publishes feed posts, Reels and auto Stories on schedule | available, copied into your repo by `init` |
+| Stories | available: auto posts by the Worker (no caption, no link sticker); manual (default) by hand after a reminder issue, with an optional fallback. See [Stories](docs/operate.md#stories) |
 | Guided setup (`init`, `setup`, `token`, `doctor`, `first-post`) | available |
 | Topic sources for the agent (`sources pull`, `ideasFile`) | available |
 | Agent files for Claude Code and Codex | available; Claude Code is the one tested |
@@ -169,7 +169,7 @@ It is told not to add the preview label, merge or touch the queue, and four barr
 Not yet. Instagram only, through Meta's Instagram API (Unified login for new apps, Instagram login for older ones).
 
 **Does it publish Stories?**
-Yes, if you set them to `auto`: the Worker posts the image at its time, with no caption and no link sticker (the image shows your CTA). `manual` Stories (the default) keep the link sticker: weekpost opens a GitHub issue (label `story`) about an hour before each one, `package` gives you the files, and you post it by hand. A manual Story can have a fallback time, after which weekpost posts it without the sticker. See [Stories](docs/operate.md#stories).
+Yes, if you set them to `auto`: the Worker posts the image at its time, with no caption and no link sticker (the image shows your CTA). `manual` Stories (the default) keep the link sticker: weekpost opens a GitHub issue (label `story`) up to an hour before each one, `package` gives you the files, and you post it by hand. A manual Story can have a fallback time, after which weekpost posts it without the sticker. See [Stories](docs/operate.md#stories).
 
 **Does my data go to a weekpost server?**
 No. There is none. Your content lives in your repo, the queue in your Supabase project and the Worker in your Cloudflare account. Calls go only to the services you configure: OpenRouter, Supabase, Cloudflare, GitHub and Meta.

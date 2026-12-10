@@ -1,8 +1,8 @@
 name: weekpost-stories
 
 # Every hour: opens one GitHub issue (label `story`) for each manual Story that is due to be posted by hand in the next hour,
-# and closes the issue of a Story you have recorded as published or canceled. weekpost does not post manual Stories: the issue tells you
-# the time, the link for the sticker and the commands. It can also be run by hand. Runs code from main only; the database
+# and closes the issue of a Story that is published or canceled. weekpost posts a manual Story only at its fallback time, if one
+# is set and the Story is not resolved by then. The issue tells you the time, the link for the sticker and the commands. It can also be run by hand. Runs code from main only; the database
 # secrets exist only in the reminder step. It uses the same secrets as weekpost-metrics, and no others.
 on:
   schedule:

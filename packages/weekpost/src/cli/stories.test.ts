@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OperatorDb, QueueRow, Status } from "../queue/types.ts";
-import { runStories } from "./stories.ts";
+import { runStories, storyIssueBody } from "./stories.ts";
 
 const GH = "ghs_actionsTokenValue1234567890";
 const NOW = new Date("2026-10-26T11:07:00Z");
@@ -90,7 +90,7 @@ describe("weekpost stories --remind", () => {
     expect(i!.body).toContain("npx weekpost package 2026-W44 --post=2026-10-26-s");
     expect(i!.body).toContain("npx weekpost resolve 2026-10-26-s --account=en --published`");
     expect(i!.body).toContain("npx weekpost resolve 2026-10-26-s --account=en --not-published");
-    expect(i!.body).not.toMatch(/fallback|automatic/i);
+    expect(i!.body).toContain("Record it with `resolve` before **2026-10-26 08:30 America/New_York**");
     expect(first.out).toContain("issue created: https://github.com/o/r/issues/1");
 
     const second = await run(["--remind", "--issue"], [row()], w.fetchFn);
@@ -176,5 +176,18 @@ describe("weekpost stories --remind", () => {
     const r = await run(["--remind", "--issue"], [row()], failing);
     expect(r.code).toBe(1);
     expect(r.out + r.err).not.toContain(GH);
+  });
+});
+
+describe("storyIssueBody", () => {
+  it("names the fallback time and the duplicate risk when the Story has one", () => {
+    const body = storyIssueBody(row(), "UTC");
+    expect(body).toContain("Post this Story by hand at **2026-10-26 11:30 UTC**, with the link sticker.");
+    expect(body).toContain("Record it with `resolve` before **2026-10-26 12:30 UTC**. If you don't, weekpost posts the CTA image itself at that time, with no link sticker; posting by hand after that gives a duplicate.");
+  });
+  it("says nothing about a fallback when the Story has none", () => {
+    const body = storyIssueBody(row({ fallbackAt: null }), "UTC");
+    expect(body).not.toContain("Record it with");
+    expect(body).not.toContain("duplicate");
   });
 });
