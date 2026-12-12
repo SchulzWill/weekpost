@@ -41,17 +41,17 @@ describe("packagePlan: Story", () => {
   it("copies the manual art, not the published one, and records the fallback time", () => {
     const item = plan({ storyMode: "manual", fallbackAfterMinutes: 120 }, { publish: [art[0]], manual: art[1] });
     expect(item.files).toEqual([{ from: art[1], to: "story-manual.jpg" }]);
-    expect(item.texts["time.txt"]).toContain("publishing: post it by hand with the link sticker and run weekpost resolve by 13:00; if not, weekpost posts it then with no caption and no link sticker\n");
+    expect(item.texts["time.txt"]).toContain("publishing: post it by hand with the link sticker, then run npx weekpost resolve 2026-10-13-story-tip --account=en --published before 13:00; otherwise weekpost posts the CTA image at 13:00, with no link sticker\n");
   });
 
   it("asks for the sticker with no deadline when there is no fallback", () => {
     expect(plan({ storyMode: "manual", fallbackAfterMinutes: null }, { publish: [art[0]], manual: art[1] }).texts["time.txt"]).toContain("publishing: post it by hand with the link sticker\n");
   });
 
-  it("copies the published art of an auto Story and says to post it by hand", () => {
+  it("copies the published art of an auto Story and says weekpost publishes it", () => {
     const item = plan({ storyMode: "auto" }, { files: [art[0]], publish: [art[0]], sha256: { [art[0]]: H } });
     expect(item.files).toEqual([{ from: art[0], to: "story.jpg" }]);
-    expect(item.texts["time.txt"]).toContain("weekpost does not post Stories yet; post it by hand");
+    expect(item.texts["time.txt"]).toContain("weekpost posts this image at its scheduled time, with no caption and no link sticker");
   });
 });
 

@@ -41,6 +41,8 @@ async function createContainer(post: QueueRow, token: Token, deps: PublishDeps):
   const cover = post.cover ? urls[post.media.length] : undefined;
   const id = token.igUserId;
   const t = token.accessToken;
+  // Before the single-image branch: a Story has one image too.
+  if (post.type === "story") return graph.createStory(id, t, { imageUrl: media[0]! });
   if (post.type === "reel") return graph.createReel(id, t, { videoUrl: media[0]!, caption: post.caption, coverUrl: cover });
   if (media.length === 1) return graph.createImage(id, t, { imageUrl: media[0]!, caption: post.caption });
   const children: string[] = [];
@@ -58,11 +60,12 @@ export async function processPost(post: QueueRow, token: Token | undefined, deps
       await db.markPublished(ref, { containerId, mediaId: post.mediaId, permalink: post.permalink });
       return "published";
     }
-    if (post.type === "story") throw new Error("Stories are published by hand (the API cannot create the link sticker)");
     if (!token) throw new Error(`no Instagram token for account ${post.account}`);
     const t = token.accessToken;
 
     if (!containerId) {
+      // A manual Story reaches the publisher only through its fallback deadline: it goes out without the link sticker.
+      if (post.type === "story" && post.publishMode === "manual") log("story_fallback", { post: post.postId, account: post.account, fallbackAt: post.fallbackAt ?? null });
       containerId = await createContainer(post, token, deps);
       await db.setContainer(ref, containerId); // before any wait: if the run dies, the next one resumes
       log("container_created", { post: post.postId, account: post.account, type: post.type });

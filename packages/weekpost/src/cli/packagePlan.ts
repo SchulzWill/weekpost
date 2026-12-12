@@ -1,7 +1,7 @@
 // Plan for `weekpost package`: a folder per day and account, a subfolder per post, with the media exactly as
 // published plus the caption, the schedule and the link, for publishing by hand.
 import type { Manifest } from "../render/manifest.ts";
-import { manualStoryNote } from "../content/storyMode.ts";
+import { AUTO_STORY_NOTE, manualStoryNote } from "../content/storyMode.ts";
 import type { Post } from "../content/post.ts";
 
 export type PackageItem = { dir: string; files: { from: string; to: string }[]; texts: Record<string, string> };
@@ -10,11 +10,11 @@ export type AccountInfo = { handle: string; timeZone: string };
 const baseName = (file: string) => file.split("/").pop()!;
 
 // Story only: how it goes out, in one line for time.txt (empty for other posts, so they stay as they were).
-function storyLine(post: Manifest["posts"][number], time: string): string {
+function storyLine(post: Manifest["posts"][number], time: string, acc: string): string {
   if (post.type !== "story") return "";
-  if (post.storyMode === "auto") return "publishing: weekpost does not post Stories yet; post it by hand\n";
+  if (post.storyMode === "auto") return `publishing: ${AUTO_STORY_NOTE}\n`;
   if (post.fallbackAfterMinutes == null) return "publishing: post it by hand with the link sticker\n";
-  return `publishing: ${manualStoryNote(time, post.fallbackAfterMinutes)}\n`;
+  return `publishing: ${manualStoryNote(time, post.fallbackAfterMinutes, post.id, acc)}\n`;
 }
 
 // Posts with an error in the manifest, or missing from it, are skipped.
@@ -39,7 +39,7 @@ export function packagePlan(manifest: Manifest, posts: Post[], accounts: Record<
         files,
         texts: {
           "caption.txt": `${media.caption}\n`,
-          "time.txt": `date: ${post.date}\ntime: ${time}\ntime zone: ${generated.timeZones[acc] ?? info?.timeZone ?? ""}\naccount: ${info ? `@${info.handle}` : acc}\ntype: ${post.type}\npost: ${post.id}\n${storyLine(generated, time)}`,
+          "time.txt": `date: ${post.date}\ntime: ${time}\ntime zone: ${generated.timeZones[acc] ?? info?.timeZone ?? ""}\naccount: ${info ? `@${info.handle}` : acc}\ntype: ${post.type}\npost: ${post.id}\n${storyLine(generated, time, acc)}`,
           "link.txt": `${post.link?.[acc] ?? ""}\n`,
         },
       });

@@ -19,6 +19,7 @@ async function exercise(g: InstagramGraph) {
   await g.createCarouselItem("90", TOKEN, "https://m/a.jpg");
   await g.createCarousel("90", TOKEN, { children: ["1", "2"], caption: "c" });
   await g.createReel("90", TOKEN, { videoUrl: "https://m/a.mp4", caption: "c" });
+  await g.createStory("90", TOKEN, { imageUrl: "https://m/s.jpg" });
   await g.status("cont", TOKEN);
   await g.publish("90", TOKEN, "cont");
   await g.permalink("med", TOKEN);
@@ -30,7 +31,7 @@ async function exercise(g: InstagramGraph) {
 }
 
 const PATHS = [
-  "/v26.0/90/media", "/v26.0/90/media", "/v26.0/90/media", "/v26.0/90/media", "/v26.0/cont", "/v26.0/90/media_publish",
+  "/v26.0/90/media", "/v26.0/90/media", "/v26.0/90/media", "/v26.0/90/media", "/v26.0/90/media", "/v26.0/cont", "/v26.0/90/media_publish",
   "/v26.0/med", "/v26.0/med/insights", "/v26.0/90/insights", "/v26.0/90", "/v26.0/me", "/v26.0/90/content_publishing_limit",
 ];
 
@@ -99,6 +100,23 @@ describe("InstagramGraph host by login mode", () => {
     await new InstagramGraph(fetchFn, undefined, "unified").createImage("90", TOKEN, { imageUrl: "https://m/a.jpg", caption: "c" });
     expect(seen[0]!.auth).toBe(`Bearer ${TOKEN}`);
     expect(seen[0]!.url).not.toContain(TOKEN);
+  });
+
+  it("creates a Story container with media_type STORIES, the image and no caption, on both hosts", async () => {
+    for (const [login, host] of [["instagram", "graph.instagram.com"], ["unified", "graph.facebook.com"]] as const) {
+      const seen: { url: string; method?: string; auth: string | null; body: Record<string, string> }[] = [];
+      const fetchFn = (async (url: string, init?: RequestInit) => {
+        seen.push({ url: String(url), method: init?.method, auth: new Headers(init?.headers).get("authorization"), body: Object.fromEntries(new URLSearchParams(String(init?.body ?? ""))) });
+        return new Response(JSON.stringify({ id: "story-cont" }));
+      }) as unknown as typeof fetch;
+      expect(await new InstagramGraph(fetchFn, undefined, login).createStory("90", TOKEN, { imageUrl: "https://m/s.jpg" })).toBe("story-cont");
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.method).toBe("POST");
+      expect(seen[0]!.url).toBe(`https://${host}/v26.0/90/media`);
+      expect(seen[0]!.body).toEqual({ media_type: "STORIES", image_url: "https://m/s.jpg" });
+      expect(seen[0]!.auth).toBe(`Bearer ${TOKEN}`);
+      expect(seen[0]!.url).not.toContain(TOKEN);
+    }
   });
 
   it("refreshes only on the instagram host and never calls Meta in the unified mode", async () => {

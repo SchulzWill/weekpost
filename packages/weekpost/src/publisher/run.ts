@@ -8,6 +8,7 @@
 //           and is counted for real (it happens before the claim), so it is not reserved here
 //   a post  image 6 · Reel 4 to 7 · carousel of 10 on the slow path: sign 1 + children 10 + parent 1 + store 1
 //           + up to 3 status checks + publish 1 + permalink 1 + record up to 2 (the first attempt may fail) = 20
+//           Story at most 10: sign 1 + container 1 + store 1 + 3 status checks + publish 1 + permalink 1 + record 2
 //   Default of 2 posts: tokens 1 + claim 1 + maintenance 6 + 2 x 20 = 48, which leaves room for ONE renewal (2) = 50.
 //   With two accounts renewing in the same run the room is 38 and `claim` is asked for 1 post. `claim` is asked
 //   only for as many posts as the remaining budget covers at the worst case (20 each).

@@ -10,7 +10,7 @@ Day-to-day use: the workflows, the queue commands, topic sources and the Worker 
 | `weekpost-preview` | label `media-ok` on a pull request from a branch of the same repository, and again on every push while the label stays | `OPENROUTER_API_KEY` |
 | `weekpost-enqueue` | push to `main` that touches a week folder, or manually with a pull request number (the job refuses any ref other than `main`) | `WEEKPOST_SUPABASE_URL`, `WEEKPOST_SUPABASE_KEY` (environment `weekpost`) |
 | `weekpost-metrics` | every Monday at 08:00 UTC, or manually (the job refuses any ref other than `main`) | `WEEKPOST_SUPABASE_URL`, `WEEKPOST_SUPABASE_KEY` (environment `weekpost`); optional `WEEKPOST_METRICS_EXTRA_ENV` for your own extra numbers. The token needs `instagram_manage_insights` (Unified login) or `instagram_business_manage_insights` (older apps); without it the issue says so instead of failing |
-| `weekpost-stories` | every hour, or manually (the job refuses any ref other than `main`) | the same two secrets as `weekpost-metrics`. Opens one issue (label `story`) per Story due in the next hour, and closes it once you record the Story as published or canceled with `weekpost resolve`. weekpost does not post the Story; the issue says when and how |
+| `weekpost-stories` | every hour, or manually (the job refuses any ref other than `main`) | the same two secrets as `weekpost-metrics`. Opens one issue (label `story`) per manual Story due in the next hour (and again for one from the last 24 hours that is still unresolved, so a late or skipped run loses nothing), and closes it once you record the Story as published or canceled with `weekpost resolve`. Without a fallback, weekpost never posts a manual Story. With one, it posts it at the fallback time if you haven't resolved it. The issue says when and how |
 
 Set up before `weekpost-metrics` existed? Copy `.github/workflows/weekpost-metrics.yml` from the weekpost template (`node_modules/weekpost/template/.github/workflows/weekpost-metrics.yml`) into your repo, then run `gh label create metrics` (or `npx weekpost setup --apply --only=github.label`). `doctor` warns while the file is missing.
 
@@ -38,7 +38,7 @@ npx weekpost resolve <post-id> --account=en --published=<permalink>      # stuck
 npx weekpost resolve <post-id> --account=en --not-published              # stuck in publishing: it did not
 npx weekpost resolve <post-id> --account=en --published                  # manual Story: you already posted it (the link is optional)
 npx weekpost resolve <post-id> --account=en --not-published              # manual Story: cancel it, it will not be posted
-npx weekpost package 2026-W45            # caption, time and media per post, for posting by hand (Stories)
+npx weekpost package 2026-W45            # caption, time and media per post, for posting by hand (manual Stories)
 npx weekpost metrics                     # read Instagram Insights and print the weekly report (writes nothing)
 ```
 
@@ -113,6 +113,34 @@ The Worker logs one JSON line per event. In the Cloudflare dashboard, open the W
 | `ERROR_run` | the whole run failed | read the `error` field; usually a wrong URL or key |
 
 A post that fails but is still retried logs `post_failed` without the `ERROR` prefix. When it fails for good, `status --failed` lists it with the reason. The Worker does not notify you: the weekly metrics issue lists failed posts, and between issues you can run `status --failed` (or `metrics`) after publishing days.
+
+## Stories
+
+Each Story is `auto` or `manual`.
+
+- **`auto`:** the Worker posts the image at its scheduled time. Meta's API cannot add a link sticker and Stories carry no caption, so the image carries the post's `cta` text instead (for example "Link in bio"). Nothing to do by hand.
+- **`manual`** (the default): you post it by hand with the link sticker. The `weekpost-stories` workflow opens an issue up to an hour before, `package` gives you the files, and `resolve --published` closes it. With `stories.fallbackAfterMinutes` set (off by default), a manual Story you haven't resolved by its time plus that many minutes is posted by the Worker with the CTA image, no caption and no sticker. If you post by hand, run `resolve --published` before that time, or the Story goes out twice. Without a fallback, an unresolved manual Story is never posted; it stays in the queue and the weekly metrics issue lists it until you run `resolve`. The issue closes once the Story is published or canceled.
+
+Where to set it:
+
+```ts
+// weekpost.config.ts: the default for every Story
+stories: {
+  publish: "manual",          // or "auto"
+  fallbackAfterMinutes: null, // manual only: minutes after the Story's time (15 to 1380), or null for no fallback
+}
+```
+
+```yaml
+# posts.yaml: one Story
+story:
+  text: { en: "..." }
+  publish: auto               # overrides stories.publish
+```
+
+To change a Story's mode, run `generate` again, then open the pull request and merge it as usual. The enqueue updates a queued Story while it is `scheduled` or `manual`; one already `publishing` or `published` is left alone. `generate` is needed because the image differs: an `auto` Story shows the post's `cta` text in the bottom strip, while a `manual` one leaves that strip free for the link sticker. Changing `stories.fallbackAfterMinutes` needs `generate` again for the weeks not yet enqueued; the enqueue refuses a week generated with a different value.
+
+Stories that weekpost posts (`auto`, or at the fallback time) count toward the account's publishing limit on Instagram (100 API posts per 24 hours), like any other post.
 
 ## Limits
 

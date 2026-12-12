@@ -8,7 +8,7 @@ import { validateWeek } from "../content/week.ts";
 import { captionFor } from "../lint/caption.ts";
 import type { Manifest } from "../render/manifest.ts";
 import { testConfig } from "../../test/fixtures/brand.ts";
-import { autoStoryWarning, localToUtc, planUpserts, planWeek, uploadsFor } from "./plan.ts";
+import { localToUtc, planUpserts, planWeek, uploadsFor } from "./plan.ts";
 import type { QueueRow } from "./types.ts";
 
 const { config } = parseConfig(testConfig());
@@ -324,12 +324,11 @@ describe("planUpserts", () => {
 // Story publish modes: `auto` is queued as scheduled, `manual` as manual with a fallback deadline.
 const modeConfig = (publish: "auto" | "manual", fallbackAfterMinutes: number | null = null) =>
   parseConfig({ ...testConfig(), stories: { publish, fallbackAfterMinutes } }).config;
-// `autoPublished` true: the publisher posts auto Stories (the path that is off until it does).
-const modePlan = (publish: "auto" | "manual", fallbackAfterMinutes: number | null = null, autoPublished = true) => {
+const modePlan = (publish: "auto" | "manual", fallbackAfterMinutes: number | null = null) => {
   const cfg = modeConfig(publish, fallbackAfterMinutes);
   const posts = load(cfg);
   const { manifest, hashes } = manifestFor(posts, cfg);
-  return planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg }, () => autoPublished);
+  return planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg });
 };
 const STORY = "2026-10-13-story-a";
 const storyRow = (publish: "auto" | "manual", fb: number | null = 120) => modePlan(publish, fb).rows.find((r) => r.postId === STORY)!;
@@ -347,27 +346,32 @@ describe("planWeek: Story publish mode", () => {
     expect(storyRow("manual", 120)).toMatchObject({ status: "manual", publishMode: "manual", publishAt: "2026-10-13T07:00:00.000Z", fallbackAt: "2026-10-13T09:00:00.000Z" });
     expect(storyRow("manual", null).fallbackAt).toBeNull();
   });
-  it("queues an auto Story as manual with no deadline, and warns for the post, while the publisher cannot post Stories", () => {
-    const { rows, warnings } = modePlan("auto", 120, false);
-    expect(rows.find((r) => r.postId === STORY)).toMatchObject({ status: "manual", publishMode: "manual", fallbackAt: null });
-    expect(warnings).toEqual([autoStoryWarning(STORY)]);
-    expect(modePlan("manual", 120, false).warnings).toEqual([]);
-    expect(modePlan("auto", 120, true).warnings).toEqual([]);
-  });
-  it("uses the real auto mode in the manifest check even when it queues as manual", () => {
+  it("refuses a manifest made in manual mode when the Story is now auto", () => {
     const cfg = modeConfig("auto");
     const posts = load(cfg);
     const { manifest, hashes } = manifestFor(posts, modeConfig("manual", 60));
-    expect(() => planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg }, () => false)).toThrow(/Story mode changed/);
+    expect(() => planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg })).toThrow(/Story mode changed/);
   });
-  it("treats a manifest without storyMode (0.1.1 and earlier) as manual", () => {
-    const cfg = modeConfig("manual", 60);
+  it("treats a manifest without storyMode (0.1.1 and earlier) as manual with no fallback", () => {
+    const cfg = modeConfig("manual", null);
     const posts = load(cfg);
     const { manifest, hashes } = manifestFor(posts, cfg);
     for (const p of manifest.posts) { delete p.storyMode; delete p.fallbackAfterMinutes; }
-    expect(planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg }).rows.find((r) => r.postId === STORY)).toMatchObject({ status: "manual" });
+    expect(planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg }).rows.find((r) => r.postId === STORY)).toMatchObject({ status: "manual", fallbackAt: null });
+    const withFallback = modeConfig("manual", 60);
+    expect(() => planWeek({ week: "2026-W42", posts: load(withFallback), manifest, fileHashes: hashes, config: withFallback })).toThrow(/fallbackAfterMinutes changed since the preview: run generate again \(none in the manifest, 60 min now\)/);
     const auto = modeConfig("auto");
     expect(() => planWeek({ week: "2026-W42", posts: load(auto), manifest, fileHashes: hashes, config: auto })).toThrow(/Story mode changed/);
+  });
+  it("refuses a manifest made with another fallback, and accepts the same one", () => {
+    const cfg = modeConfig("manual", 60);
+    const posts = load(cfg);
+    const { manifest, hashes } = manifestFor(posts, modeConfig("manual", 120));
+    expect(() => planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg })).toThrow(/fallbackAfterMinutes changed since the preview: run generate again \(120 min in the manifest, 60 min now\)/);
+    const none = modeConfig("manual", null);
+    expect(() => planWeek({ week: "2026-W42", posts: load(none), manifest, fileHashes: hashes, config: none })).toThrow(/\(120 min in the manifest, none now\)/);
+    const same = manifestFor(posts, cfg);
+    expect(planWeek({ week: "2026-W42", posts, manifest: same.manifest, fileHashes: same.hashes, config: cfg }).rows.find((r) => r.postId === STORY)).toMatchObject({ fallbackAt: "2026-10-13T08:00:00.000Z" });
   });
   it("refuses a manifest made with another Story mode", () => {
     const cfg = modeConfig("manual", 60);
