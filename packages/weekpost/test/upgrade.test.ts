@@ -17,6 +17,7 @@ import { compareVersions } from "../src/upgrade/plan.ts";
 const NOW = new Date("2026-11-01T12:00:00Z");
 // `init` writes the package version into the lock, so these tests follow it across releases.
 const VERSION = packageVersion();
+const NEXT = VERSION.replace(/^(\d+)\..*$/, (_, major) => `${Number(major) + 1}.0.0`);
 const ANSWERS: Answers = { brandName: "Shop", accounts: [{ handle: "shop_en", lang: "en", timeZone: "Europe/London", hemisphere: "north" }], pillars: ["tip", "story"], cta: ["link in bio"], previewLabel: "ok-to-post" };
 
 const cap = () => {
@@ -37,7 +38,7 @@ const noNetwork = (async (url: string | URL | Request, init?: RequestInit) => {
   return new Response("[]", { status: 200 });
 }) as typeof fetch;
 const deps = (over: Record<string, unknown> = {}) => ({
-  installed: "0.2.0",
+  installed: NEXT, // always newer than the package version, so the plan is an upgrade
   now: NOW,
   run,
   setup: { env: {}, home: mkdtempSync(join(tmpdir(), "wp-up-home-")), hasChromium: async () => false, fetch: noNetwork },
@@ -109,7 +110,7 @@ describe("weekpost upgrade --plan", () => {
     expect(c.text()).toContain("0 to change");
     expect(fingerprint(dir)).toEqual(before);
     const { json } = await plan(dir);
-    expect(json).toMatchObject({ blocked: false, lockVersion: VERSION, installed: "0.2.0", files: [], blockers: [] });
+    expect(json).toMatchObject({ blocked: false, lockVersion: VERSION, installed: NEXT, files: [], blockers: [] });
     // The setup steps that are still todo are listed (here Chromium, which the fake says is missing).
     expect(json.steps.map((s: any) => s.id)).toContain("project.deps");
     // The only network calls are GETs.
