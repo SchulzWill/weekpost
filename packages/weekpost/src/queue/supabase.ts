@@ -265,8 +265,10 @@ export function supabaseDb(url: string, key: string, fetchFn: Fetch = fetch): Db
       }
       if (opts?.mode) {
         // The Story's mode changed: status, mode and fallback move together, only while the row has the status the caller read.
+        // The attempt count and backoff start over in either direction: the new mode is a new way to publish, and must not
+        // inherit attempts spent by the old one (a fallback would otherwise fail for good on its first error).
         const m = opts.mode;
-        const set = { ...contentColumns(c), status: m.publishMode === "manual" ? "manual" : "scheduled", publish_mode: m.publishMode, fallback_at: m.fallbackAt };
+        const set = { ...contentColumns(c), status: m.publishMode === "manual" ? "manual" : "scheduled", publish_mode: m.publishMode, fallback_at: m.fallbackAt, attempts: 0, next_attempt_at: null };
         const switched = await patch(`${keyQuery(k)}&status=eq.${encodeURIComponent(m.from)}`, set);
         if (!switched.length) throw new Error(`cannot switch the publish mode of ${label(k)}: it changed since it was read (it was ${m.from})`);
         return;

@@ -37,14 +37,15 @@ function media(file: string, label: string, publish: string[] = []) {
 }
 
 // Badge of a Story: how it is published and, for a manual one, its recorded fallback time.
-function storyBadge(p: Manifest["posts"][number], time: string): string {
+function storyBadge(p: Manifest["posts"][number], acc: string): string {
+  const time = p.times[acc] ?? "00:00";
   if (p.type !== "story" || !p.storyMode) return "";
   const text =
     p.storyMode === "auto"
       ? `auto: ${AUTO_STORY_NOTE}`
       : p.fallbackAfterMinutes == null
         ? "manual: post it by hand with the link sticker"
-        : `manual: ${manualStoryNote(time, p.fallbackAfterMinutes)}`;
+        : `manual: ${manualStoryNote(time, p.fallbackAfterMinutes, p.id, acc)}`;
   return ` <span class="badge">${esc(text)}</span>`;
 }
 
@@ -57,7 +58,7 @@ export function previewHtml(m: Manifest, labels: PreviewAccounts = {}): string {
         : "";
       const accounts = Object.entries(p.accounts)
         .map(
-          ([acc, a]) => `<div class="acc" lang="${esc(labels[acc]?.lang ?? "")}"><h3>@${esc(labels[acc]?.handle ?? acc)} · ${esc(p.times[acc] ?? "")}${p.timeZones[acc] ? ` (${esc(p.timeZones[acc])})` : ""}${storyBadge(p, p.times[acc] ?? "00:00")}</h3>
+          ([acc, a]) => `<div class="acc" lang="${esc(labels[acc]?.lang ?? "")}"><h3>@${esc(labels[acc]?.handle ?? acc)} · ${esc(p.times[acc] ?? "")}${p.timeZones[acc] ? ` (${esc(p.timeZones[acc])})` : ""}${storyBadge(p, acc)}</h3>
 <div class="grid">${a.cover ? `<figure>${media(a.cover, `${p.id} ${acc} cover`)}<figcaption>cover</figcaption></figure>` : ""}${a.files.map((f, i) => media(f, `${p.id} ${acc} ${i + 1}`, a.publish)).join("")}</div>
 ${a.audio ? `<audio controls preload="none" src="${esc(a.audio)}"></audio>` : ""}
 ${a.music ? `<p class="music">Music: ${esc(a.music)}</p>` : ""}

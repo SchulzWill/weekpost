@@ -20,7 +20,6 @@ How a release is cut: see [Releasing](docs/releasing.md).
 - The weekly `metrics` report now lists each manual Story whose time passed without a `resolve`, with the commands to close it. A late Story is no longer reported as a stopped queue.
 - `weekpost resolve` now closes a manual Story (one you post by hand): `--published` after you post it (link optional), `--not-published` to cancel it.
 - The queue now records whether each post is published automatically or by hand (`publish_mode`: `auto` or `manual`), and for a hand-posted Story, the time after which weekpost publishes it itself.
-- A manual Story's fallback time is `publish time + stories.fallbackAfterMinutes`.
 - Changing a Story's `story.publish` updates its queued row while it is `scheduled` or `manual`; run `generate` again first. A Story whose fallback time has passed is skipped unless `--allow-past` (`restore` too).
 - When a manual Story's fallback falls after midnight, the package, `time.txt` and the preview now say "(next day)".
 - New [Upgrading](docs/upgrading.md) guide and a README section: the order of the commands, what `upgrade --apply` does to the database, the files and the Worker, `--print`, and the pending-deploy notice.

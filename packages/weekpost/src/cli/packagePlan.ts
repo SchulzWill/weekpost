@@ -10,11 +10,11 @@ export type AccountInfo = { handle: string; timeZone: string };
 const baseName = (file: string) => file.split("/").pop()!;
 
 // Story only: how it goes out, in one line for time.txt (empty for other posts, so they stay as they were).
-function storyLine(post: Manifest["posts"][number], time: string): string {
+function storyLine(post: Manifest["posts"][number], time: string, acc: string): string {
   if (post.type !== "story") return "";
   if (post.storyMode === "auto") return `publishing: ${AUTO_STORY_NOTE}\n`;
   if (post.fallbackAfterMinutes == null) return "publishing: post it by hand with the link sticker\n";
-  return `publishing: ${manualStoryNote(time, post.fallbackAfterMinutes)}\n`;
+  return `publishing: ${manualStoryNote(time, post.fallbackAfterMinutes, post.id, acc)}\n`;
 }
 
 // Posts with an error in the manifest, or missing from it, are skipped.
@@ -39,7 +39,7 @@ export function packagePlan(manifest: Manifest, posts: Post[], accounts: Record<
         files,
         texts: {
           "caption.txt": `${media.caption}\n`,
-          "time.txt": `date: ${post.date}\ntime: ${time}\ntime zone: ${generated.timeZones[acc] ?? info?.timeZone ?? ""}\naccount: ${info ? `@${info.handle}` : acc}\ntype: ${post.type}\npost: ${post.id}\n${storyLine(generated, time)}`,
+          "time.txt": `date: ${post.date}\ntime: ${time}\ntime zone: ${generated.timeZones[acc] ?? info?.timeZone ?? ""}\naccount: ${info ? `@${info.handle}` : acc}\ntype: ${post.type}\npost: ${post.id}\n${storyLine(generated, time, acc)}`,
           "link.txt": `${post.link?.[acc] ?? ""}\n`,
         },
       });

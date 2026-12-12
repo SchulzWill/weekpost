@@ -122,7 +122,7 @@ export const configSchema = z.strictObject({
   // Optional; `metrics.extra` is off unless set.
   metrics: metrics.optional(),
   // stories.publish: how a Story is published when the post has no `story.publish` ("manual" by default, so a project without this block keeps working as before).
-  // stories.fallbackAfterMinutes: minutes after the Story's time recorded as the fallback time of a manual Story (nothing publishes at it yet); null = none.
+  // stories.fallbackAfterMinutes: minutes after the Story's time when weekpost posts a manual Story that is not resolved yet, with no caption and no link sticker; null = none.
   stories: z
     .strictObject({
       publish: z.enum(["auto", "manual"], { error: 'stories.publish: use "auto" or "manual"' }).default("manual"),

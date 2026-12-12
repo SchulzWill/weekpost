@@ -143,7 +143,7 @@ export async function runGenerate(args: string[], out: Out = console, cwd = proc
       const note =
         fallback === null
           ? `Post by hand with the link sticker: ${link}`
-          : `${manualStoryNote(post.times[acc] ?? "00:00", fallback).replace(/^./, (c) => c.toUpperCase())}. Link: ${link}`;
+          : `${manualStoryNote(post.times[acc] ?? "00:00", fallback, post.id, acc).replace(/^./, (c) => c.toUpperCase())}. Link: ${link}`;
       entry.accounts[acc] = { files: [rel(art), rel(manual)], publish: [rel(art)], manual: rel(manual), sha256: pin([rel(art), rel(manual)]), caption: `${text}\n\n[${note}]` };
     }
   }
