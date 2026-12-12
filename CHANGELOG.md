@@ -8,6 +8,16 @@ How a release is cut: see [Releasing](docs/releasing.md).
 
 ### You need to do
 
+(none yet)
+
+### Improvements
+
+(none yet)
+
+## 0.2.0 - 2026-12-12
+
+### You need to do
+
 - Run migration `0007_stories.sql` (`npx weekpost upgrade --apply` runs it first; or `npx weekpost setup --apply --only=db.migrate`). It only adds columns, triggers and functions, so you can run it while the previous Worker and CLI are live. Stories queued by the previous version are still queued as `manual`.
 - `0007` can run before or after the deploy. Deploy the new Worker before you set any Story to `auto` or set `stories.fallbackAfterMinutes`. An older Worker cannot post Stories and fails each one after 3 attempts.
 
