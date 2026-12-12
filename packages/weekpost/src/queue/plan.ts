@@ -98,6 +98,13 @@ export function planWeek(input: PlanInput): { rows: PlannedRow[]; uploads: Uploa
       problems.push(`${post.id}: the Story mode changed since the preview: run generate again (${entry.storyMode ?? "manual"} in the manifest, ${mode} now)`);
       continue;
     }
+    // The fallback is printed in the preview, the package and the caption note, so the queue must not get another one.
+    // A manifest without it (0.1.1 and earlier) had no fallback.
+    if (mode === "manual" && (entry.fallbackAfterMinutes ?? null) !== config.stories.fallbackAfterMinutes) {
+      const show = (m: number | null) => (m == null ? "none" : `${m} min`);
+      problems.push(`${post.id}: stories.fallbackAfterMinutes changed since the preview: run generate again (${show(entry.fallbackAfterMinutes ?? null)} in the manifest, ${show(config.stories.fallbackAfterMinutes)} now)`);
+      continue;
+    }
 
     for (const acc of accounts) {
       const where = `${post.id}/${acc}`;

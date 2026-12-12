@@ -41,7 +41,7 @@ describe("packagePlan: Story", () => {
   it("copies the manual art, not the published one, and records the fallback time", () => {
     const item = plan({ storyMode: "manual", fallbackAfterMinutes: 120 }, { publish: [art[0]], manual: art[1] });
     expect(item.files).toEqual([{ from: art[1], to: "story-manual.jpg" }]);
-    expect(item.texts["time.txt"]).toContain("publishing: post it by hand with the link sticker, then run `npx weekpost resolve 2026-10-13-story-tip --account=en --published` before 13:00; otherwise weekpost posts the CTA version at 13:00, with no link sticker\n");
+    expect(item.texts["time.txt"]).toContain("publishing: post it by hand with the link sticker, then run npx weekpost resolve 2026-10-13-story-tip --account=en --published before 13:00; otherwise weekpost posts the CTA image at 13:00, with no link sticker\n");
   });
 
   it("asks for the sticker with no deadline when there is no fallback", () => {

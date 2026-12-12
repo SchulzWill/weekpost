@@ -122,7 +122,7 @@ describe("weekpost generate --fake-media", () => {
     expect(auto.accounts.en.caption).toContain("this text is in the image only; weekpost posts the image at its scheduled time");
     expect(manual).toMatchObject({ storyMode: "manual", fallbackAfterMinutes: 90 });
     expect(manual.accounts.en).toMatchObject({ publish: ["2026-10-13-story-m/en/story.jpg"], manual: "2026-10-13-story-m/en/story-manual.jpg" });
-    expect(manual.accounts.en.caption).toContain("Post it by hand with the link sticker, then run `npx weekpost resolve 2026-10-13-story-m --account=en --published` before 11:30; otherwise weekpost posts the CTA version at 11:30, with no link sticker");
+    expect(manual.accounts.en.caption).toContain("Post it by hand with the link sticker, then run npx weekpost resolve 2026-10-13-story-m --account=en --published before 11:30; otherwise weekpost posts the CTA image at 11:30, with no link sticker");
     expect(verifyManifest(manifest, week)).toEqual([]);
     // Same prompt, same cache entry: the second Story and its second art cost no extra image.
     expect(readdirSync(join(dir, "out", ".cache-fake", "images")).length).toBe(1);

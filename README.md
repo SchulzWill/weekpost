@@ -2,7 +2,7 @@
 
 Your coding agent writes a week of Instagram posts in a pull request. You approve the exact preview once. A worker in your own account publishes it on schedule.
 
-For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram (except [manual Stories](docs/operate.md#stories)). About ten minutes of review and under a dollar of AI media per week.
+For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram (Stories too, if you set them to `auto`; see [Stories](docs/operate.md#stories)). About ten minutes of review and under a dollar of AI media per week.
 
 [![CI](https://github.com/SchulzWill/weekpost/actions/workflows/ci.yml/badge.svg)](https://github.com/SchulzWill/weekpost/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -74,7 +74,7 @@ flowchart LR
 | GitHub workflows: check on every pull request, preview on a label, enqueue on merge | available, copied into your repo by `init` |
 | Queue and day-to-day operation without SQL (`status`, `cancel`, `restore`, `reschedule`, `resolve`, `package`) | available |
 | Worker that publishes feed posts, Reels and auto Stories on schedule | available, copied into your repo by `init` |
-| Stories | available: auto posts by the Worker (no caption, no link sticker); manual (default) by hand after a reminder issue, with an optional fallback. See [Stories](docs/operate.md#stories) |
+| Stories | available: `auto` Stories are posted by the Worker (no caption, no link sticker); `manual` ones (the default) you post by hand after a reminder issue, with an optional fallback. See [Stories](docs/operate.md#stories) |
 | Guided setup (`init`, `setup`, `token`, `doctor`, `first-post`) | available |
 | Topic sources for the agent (`sources pull`, `ideasFile`) | available |
 | Agent files for Claude Code and Codex | available; Claude Code is the one tested |

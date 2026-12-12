@@ -17,7 +17,7 @@ export const AUTO_STORY_CAPTION_NOTE =
 // resolved is posted by the publisher, with no caption and no link sticker.
 export function manualStoryNote(time: string, minutes: number, postId: string, account: string): string {
   const at = fallbackTime(time, minutes);
-  return `post it by hand with the link sticker, then run \`npx weekpost resolve ${postId} --account=${account} --published\` before ${at}; otherwise weekpost posts the CTA version at ${at}, with no link sticker`;
+  return `post it by hand with the link sticker, then run npx weekpost resolve ${postId} --account=${account} --published before ${at}; otherwise weekpost posts the CTA image at ${at}, with no link sticker`;
 }
 
 // Local time (HH:MM) of a manual Story's fallback (when weekpost posts it if it is not resolved): the post time plus the fallback delay.

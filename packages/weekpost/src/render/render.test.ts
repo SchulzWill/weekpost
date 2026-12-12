@@ -191,7 +191,7 @@ describe("previewHtml", () => {
       posts: [{ ...manifest.posts[0], type: "story", coherence: [], accounts: { en: { files: ["s/en/story.jpg"], publish: ["s/en/story.jpg"], caption: "", sha256: { "s/en/story.jpg": HASH } } }, ...over }],
     });
     expect(previewHtml(story({ storyMode: "auto" }), accounts)).toContain("auto: weekpost posts this image at its scheduled time, with no caption and no link sticker");
-    expect(previewHtml(story({ storyMode: "manual", fallbackAfterMinutes: 120 }), accounts)).toContain("manual: post it by hand with the link sticker, then run `npx weekpost resolve 2026-10-12-carousel --account=en --published` before 13:00; otherwise weekpost posts the CTA version at 13:00, with no link sticker");
+    expect(previewHtml(story({ storyMode: "manual", fallbackAfterMinutes: 120 }), accounts)).toContain("manual: post it by hand with the link sticker, then run npx weekpost resolve 2026-10-12-carousel --account=en --published before 13:00; otherwise weekpost posts the CTA image at 13:00, with no link sticker");
     expect(previewHtml(story({ storyMode: "manual", fallbackAfterMinutes: null }), accounts)).toContain("manual: post it by hand with the link sticker");
     expect(previewHtml(manifest, accounts)).not.toContain('class="badge"');
   });

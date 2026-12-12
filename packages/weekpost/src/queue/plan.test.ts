@@ -352,14 +352,26 @@ describe("planWeek: Story publish mode", () => {
     const { manifest, hashes } = manifestFor(posts, modeConfig("manual", 60));
     expect(() => planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg })).toThrow(/Story mode changed/);
   });
-  it("treats a manifest without storyMode (0.1.1 and earlier) as manual", () => {
-    const cfg = modeConfig("manual", 60);
+  it("treats a manifest without storyMode (0.1.1 and earlier) as manual with no fallback", () => {
+    const cfg = modeConfig("manual", null);
     const posts = load(cfg);
     const { manifest, hashes } = manifestFor(posts, cfg);
     for (const p of manifest.posts) { delete p.storyMode; delete p.fallbackAfterMinutes; }
-    expect(planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg }).rows.find((r) => r.postId === STORY)).toMatchObject({ status: "manual" });
+    expect(planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg }).rows.find((r) => r.postId === STORY)).toMatchObject({ status: "manual", fallbackAt: null });
+    const withFallback = modeConfig("manual", 60);
+    expect(() => planWeek({ week: "2026-W42", posts: load(withFallback), manifest, fileHashes: hashes, config: withFallback })).toThrow(/fallbackAfterMinutes changed since the preview: run generate again \(none in the manifest, 60 min now\)/);
     const auto = modeConfig("auto");
     expect(() => planWeek({ week: "2026-W42", posts: load(auto), manifest, fileHashes: hashes, config: auto })).toThrow(/Story mode changed/);
+  });
+  it("refuses a manifest made with another fallback, and accepts the same one", () => {
+    const cfg = modeConfig("manual", 60);
+    const posts = load(cfg);
+    const { manifest, hashes } = manifestFor(posts, modeConfig("manual", 120));
+    expect(() => planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: cfg })).toThrow(/fallbackAfterMinutes changed since the preview: run generate again \(120 min in the manifest, 60 min now\)/);
+    const none = modeConfig("manual", null);
+    expect(() => planWeek({ week: "2026-W42", posts: load(none), manifest, fileHashes: hashes, config: none })).toThrow(/\(120 min in the manifest, none now\)/);
+    const same = manifestFor(posts, cfg);
+    expect(planWeek({ week: "2026-W42", posts, manifest: same.manifest, fileHashes: same.hashes, config: cfg }).rows.find((r) => r.postId === STORY)).toMatchObject({ fallbackAt: "2026-10-13T08:00:00.000Z" });
   });
   it("refuses a manifest made with another Story mode", () => {
     const cfg = modeConfig("manual", 60);
