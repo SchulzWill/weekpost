@@ -1,4 +1,4 @@
-// SQL suite for migrations/0001 to 0006. Needs a real Postgres (not part of `npm test`):
+// SQL suite for migrations/0001 to 0007. Needs a real Postgres (not part of `npm test`):
 //   docker run -d --name weekpost-test-pg -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:17-alpine
 //   WEEKPOST_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:55432/postgres npm run test:db
 // The suite creates and drops its own databases (prefix wp_test_) and the Supabase-style roles
@@ -881,6 +881,67 @@ describe("0007_stories.sql", () => {
     await c.query("select * from public.weekpost_claim(1)");
     expect((await code("2026-10-26-tip-a"))?.message).toMatch(/not manual/);
     expect((await mode(c, "2026-10-26-tip-a")).status).toBe("publishing");
+  });
+
+  it("weekpost_claim takes a manual Story only once its fallback_at has passed, never one without fallback_at", async () => {
+    const c = await freshDb();
+    const story = (id: string) => insertPost(c, id, { type: "story", media: JSON.stringify(["s.jpg"]) });
+    await story("2026-10-27-story-none");
+    await story("2026-10-27-story-later");
+    await story("2026-10-27-story-due");
+    await c.query("update public.weekpost_posts set status = 'manual'");
+    await c.query("update public.weekpost_posts set fallback_at = now() + interval '1 hour' where post_id = '2026-10-27-story-later'");
+    await c.query("update public.weekpost_posts set fallback_at = now() - interval '1 minute' where post_id = '2026-10-27-story-due'");
+    const { rows } = await c.query("select post_id, status, attempts from public.weekpost_claim(10)");
+    expect(rows).toEqual([{ post_id: "2026-10-27-story-due", status: "publishing", attempts: 1 }]);
+    expect((await mode(c, "2026-10-27-story-none")).status).toBe("manual");
+    expect((await mode(c, "2026-10-27-story-later")).status).toBe("manual");
+    expect((await c.query("select * from public.weekpost_claim(10)")).rows).toEqual([]);
+  });
+
+  it("weekpost_claim orders by the due instant: fallback_at for a manual row, publish_at for the rest", async () => {
+    const c = await freshDb();
+    await insertPost(c, "2026-10-26-tip-a", { publish_at: "2020-01-01T01:00:00Z" });
+    await insertPost(c, STORY, { type: "story", media: JSON.stringify(["s.jpg"]), publish_at: "2019-12-31T00:00:00Z" });
+    await c.query("update public.weekpost_posts set status = 'manual', fallback_at = '2020-01-01T02:00:00Z' where post_id = $1", [STORY]);
+    expect((await c.query("select post_id from public.weekpost_claim(1)")).rows).toEqual([{ post_id: "2026-10-26-tip-a" }]);
+    expect((await c.query("select post_id from public.weekpost_claim(1)")).rows).toEqual([{ post_id: STORY }]);
+  });
+
+  it("an overdue manual Story is claimed, fails back to scheduled+manual and is claimed again after the backoff", async () => {
+    const c = await freshDb();
+    await insertPost(c, STORY, { type: "story", media: JSON.stringify(["s.jpg"]) });
+    await c.query("update public.weekpost_posts set status = 'manual', fallback_at = '2020-01-01T00:30:00Z'");
+    expect((await c.query("select post_id from public.weekpost_claim(5)")).rows).toEqual([{ post_id: STORY }]);
+    await c.query("select public.weekpost_mark_failed($1,'en','boom','1 hour')", [STORY]);
+    const row = await mode(c, STORY);
+    expect(row).toMatchObject({ status: "scheduled", publish_mode: "manual", attempts: 1 });
+    expect(row.fallback_at).toEqual(new Date("2020-01-01T00:30:00Z"));
+    expect((await c.query("select * from public.weekpost_claim(5)")).rows).toEqual([]); // still in backoff
+    await c.query("update public.weekpost_posts set next_attempt_at = now() - interval '1 second'");
+    const again = (await c.query("select post_id, status, publish_mode, attempts from public.weekpost_claim(5)")).rows;
+    expect(again).toEqual([{ post_id: STORY, status: "publishing", publish_mode: "manual", attempts: 2 }]);
+  });
+
+  it("a retried fallback moved before publish_at is claimed after its backoff, without waiting for publish_at", async () => {
+    const c = await freshDb();
+    await insertPost(c, STORY, { type: "story", media: JSON.stringify(["s.jpg"]) });
+    await c.query("update public.weekpost_posts set publish_at = now() + interval '3 hours', status = 'manual'");
+    await c.query("select public.weekpost_story_fallback_now($1,'en')", [STORY]);
+    expect((await c.query("select post_id from public.weekpost_claim(5)")).rows).toEqual([{ post_id: STORY }]);
+    await c.query("select public.weekpost_mark_failed($1,'en','boom','1 hour')", [STORY]);
+    expect(await mode(c, STORY)).toMatchObject({ status: "scheduled", publish_mode: "manual", attempts: 1 });
+    expect((await c.query("select * from public.weekpost_claim(5)")).rows).toEqual([]); // still in backoff
+    await c.query("update public.weekpost_posts set next_attempt_at = now() - interval '1 second'");
+    expect((await c.query("select publish_at > now() as early from public.weekpost_posts")).rows[0].early).toBe(true);
+    expect((await c.query("select post_id, attempts from public.weekpost_claim(5)")).rows).toEqual([{ post_id: STORY, attempts: 2 }]);
+  });
+
+  it("an auto post is still due at publish_at", async () => {
+    const c = await freshDb();
+    await insertPost(c, "2026-10-26-tip-a");
+    await c.query("update public.weekpost_posts set publish_at = now() + interval '1 hour'");
+    expect((await c.query("select * from public.weekpost_claim(5)")).rows).toEqual([]);
   });
 
   it("the new functions are executable by service_role only", async () => {
