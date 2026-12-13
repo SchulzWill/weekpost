@@ -9,7 +9,7 @@ This is the guided path. If your agent is Claude Code or Codex, you can ask it t
 You need:
 
 - Node 22 or later, and `git`.
-- The [GitHub CLI](https://cli.github.com) (`gh`), logged in with `gh auth login`. The repository for your content must exist on GitHub and be your `origin` before step 5: `setup` creates the label, the secrets and the environment there.
+- The [GitHub CLI](https://cli.github.com) (`gh`), logged in with `gh auth login`. **The repository for your content must exist on GitHub and be your `origin` before step 5**: `setup` creates the label, the secrets and the environment there.
 - A professional (Business or Creator) Instagram account that you own or manage. A personal account cannot publish through the API.
 - A public web page for a privacy policy (any URL you control; a one-page site or a repository page is enough). Meta asks for its address when you create the app (step 4).
 
@@ -40,7 +40,7 @@ npx playwright install chromium
 
 You may see a warning that lists esbuild, ffmpeg-static or fsevents as packages with install scripts. The install works without approving anything.
 
-The local secrets file is named after the folder and a short hash of its full path, like `~/.config/weekpost/my-brand-social-1a2b3c4d.env`, so two folders with the same name never share secrets. 
+The local secrets file is named after the folder and a short hash of its full path, like `~/.config/weekpost/my-brand-social-1a2b3c4d.env`, so two folders with the same name never share secrets.
 
 ### 3. Start the project
 
@@ -58,7 +58,7 @@ The config holds no secret.
 
 ### 4. Create the accounts
 
-You create three accounts. Keep each value at hand; step 5 asks for them at hidden prompts and never accepts them as command arguments. Dashboards change their labels from time to time: if a name below is not on your screen, look for the closest one.
+You create four accounts. Keep each value at hand; step 5 asks for them at hidden prompts and never accepts them as command arguments. Dashboards change their labels from time to time: if a name below is not on your screen, look for the closest one.
 
 **Supabase** ([supabase.com](https://supabase.com))
 
@@ -71,6 +71,11 @@ You create three accounts. Keep each value at hand; step 5 asks for them at hidd
 
 1. Create a free account. Nothing else to configure in the dashboard: `setup` deploys the Worker with `wrangler`.
 2. Run `npx wrangler@4 login` and approve in the browser.
+
+**OpenRouter** ([openrouter.ai](https://openrouter.ai))
+
+1. Create an account and add a few dollars of credit.
+2. Settings, Keys: create an API key with a credit limit. Keep it for step 5.
 
 **Meta app** ([developers.facebook.com](https://developers.facebook.com))
 
