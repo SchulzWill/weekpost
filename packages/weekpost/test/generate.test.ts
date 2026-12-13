@@ -62,6 +62,17 @@ describe("weekpost generate --fake-media", () => {
     vi.unstubAllGlobals();
   });
 
+  it("stops before rendering anything when a Reel needs ffmpeg and it is missing", async () => {
+    const lines: string[] = [];
+    const out = { log: (l: string) => lines.push(l), error: (l: string) => lines.push(l) };
+    const missing = { ok: false as const, detail: "npm did not run the ffmpeg-static install script", fix: "npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static" };
+    expect(await runGenerate(["2026-W42", "--fake-media"], out, dir, { ffmpeg: () => missing })).toBe(1);
+    expect(lines.join("\n")).toContain("error: ffmpeg is missing, and Reels need it: npm did not run the ffmpeg-static install script. Fix: npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static");
+    expect(existsSync(join(dir, "out", "2026-W42", "manifest.json"))).toBe(false);
+    // A post that is not a Reel does not need it.
+    expect(await runGenerate(["2026-W42", "--fake-media", "--post=2026-10-12-carousel-a"], out, dir, { ffmpeg: () => missing })).toBe(0);
+  });
+
   it("renders carousel and Reel without a key or network, into out/ of the project", async () => {
     const lines: string[] = [];
     const out = { log: (l: string) => lines.push(l), error: (l: string) => lines.push(l) };

@@ -522,3 +522,47 @@ describe("weekpost upgrade --apply: the pending Worker deploy", () => {
     expect(t.lines.join("\n")).toMatch(/inside \.git/);
   });
 });
+
+describe("weekpost upgrade: the ffmpeg-static approval in package.json", () => {
+  const MISSING = { ok: false as const, detail: "npm did not run the ffmpeg-static install script", fix: "npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static" };
+
+  it("--plan lists it, --apply adds it (even with package.json just changed by npm i), and a second plan is quiet", async () => {
+    const { v1, v2 } = templates();
+    const dir = project(v1);
+    put(dir, "package.json", '{\n  "name": "p",\n  "devDependencies": { "weekpost": "^0.1.0" }\n}\n');
+    commit(dir);
+    // `npm i -D weekpost@latest` leaves package.json uncommitted; that does not block.
+    put(dir, "package.json", '{\n  "name": "p",\n  "devDependencies": { "weekpost": "^0.2.0" }\n}\n');
+    const plan = setup(dir, v2);
+    await plan.run(["--plan"]);
+    expect(plan.lines.join("\n")).toContain('merge    package.json  (adds "allowScripts": {"ffmpeg-static": true} to package.json');
+
+    const t = setup(dir, v2);
+    t.deps.ffmpeg = () => MISSING;
+    expect(await t.run(["--apply"])).toBe(0);
+    expect(JSON.parse(read(dir, "package.json"))).toEqual({ name: "p", devDependencies: { weekpost: "^0.2.0" }, allowScripts: { "ffmpeg-static": true } });
+    const text = t.lines.join("\n");
+    expect(text).toContain("updated package.json");
+    // Approved now, so running the script again is the whole fix.
+    expect(text).toContain("ffmpeg is missing, and Reels need it: npm did not run the ffmpeg-static install script. Fix: npm rebuild ffmpeg-static");
+
+    const again = setup(dir, v2);
+    await again.run(["--plan", "--json"]);
+    expect(JSON.parse(again.lines.join("\n")).packageJson).toBe("ok");
+  });
+
+  it("leaves a denial alone and warns about it", async () => {
+    const { v1, v2 } = templates();
+    const dir = project(v1);
+    const denied = '{ "allowScripts": { "ffmpeg-static": false } }\n';
+    put(dir, "package.json", denied);
+    commit(dir);
+    const plan = setup(dir, v2);
+    await plan.run(["--plan"]);
+    expect(plan.lines.join("\n")).toMatch(/warn {2}package.json denies the ffmpeg-static install script/);
+    expect(plan.lines.join("\n")).not.toContain("merge    package.json");
+    const t = setup(dir, v2);
+    expect(await t.run(["--apply"])).toBe(0);
+    expect(read(dir, "package.json")).toBe(denied);
+  });
+});

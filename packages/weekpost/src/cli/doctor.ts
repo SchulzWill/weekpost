@@ -8,6 +8,8 @@ import { ConfigError } from "../config/parse.ts";
 import { INSIGHTS_PERMISSION, insightsAccess } from "../metrics/access.ts";
 import { GRAPH_API_VERSION, GraphError, InstagramGraph, redact } from "../publisher/instagram.ts";
 import { supabaseDb } from "../queue/supabase.ts";
+import { afterApproval, FFMPEG_FIX, ffmpegStatus, type FfmpegStatus } from "../render/ffmpeg.ts";
+import { readPackageJson } from "../setup/allowScripts.ts";
 import type { LoginMode, PublisherDb } from "../queue/types.ts";
 import { probe } from "../setup/probes.ts";
 import { WRANGLER_PKG } from "../setup/runner.ts";
@@ -24,6 +26,8 @@ export type Check = { id: string; level: Level; detail: string; fix?: string };
 export type DoctorDeps = SetupDeps & {
   now?: () => Date;
   nodeVersion?: string;
+  /** Whether the ffmpeg binary is there. Default: looks for it. */
+  ffmpeg?: () => FfmpegStatus;
   /** Token rows. Default: read from Supabase with the server key. */
   db?: Pick<PublisherDb, "tokens">;
 };
@@ -48,6 +52,28 @@ async function fromProbe(ctx: SetupContext, id: StepId, label: string = id): Pro
 function nodeCheck(version: string): Check {
   const major = Number(version.split(".")[0]);
   return major >= 22 ? { id: "node", level: "ok", detail: `Node ${version}` } : { id: "node", level: "fail", detail: `Node ${version}; weekpost needs 22 or newer`, fix: "install Node 22 or newer" };
+}
+
+/**
+ * The ffmpeg binary Reels are rendered with, and the package.json approval that lets npm 12 download it. A binary
+ * that is there without the approval is a warning: the next clean install (a new clone, CI) would not get it.
+ */
+export function ffmpegChecks(projectRoot: string, status: FfmpegStatus): Check[] {
+  const pkg = readPackageJson(projectRoot);
+  if (!status.ok) {
+    const s = pkg.state === "approved" ? afterApproval(status) : status;
+    return [{ id: "ffmpeg", level: "fail", detail: `ffmpeg is missing, and Reels need it: ${s.detail}`, fix: s.fix }];
+  }
+  const checks: Check[] = [{ id: "ffmpeg", level: "ok", detail: "the ffmpeg binary is installed" }];
+  const id = "npm.allow-scripts";
+  if (pkg.state === "missing") {
+    checks.push({ id, level: "warn", detail: 'package.json does not approve the ffmpeg-static install script; npm 12 skips it, so a clean install (a new clone, CI) gets no ffmpeg and Reels fail', fix: "npm pkg set allowScripts.ffmpeg-static=true --json   (then commit package.json)" });
+  } else if (pkg.state === "denied") {
+    checks.push({ id, level: "warn", detail: 'package.json denies the ffmpeg-static install script ("ffmpeg-static": false in allowScripts), so a clean install gets no ffmpeg and Reels fail', fix: FFMPEG_FIX });
+  } else if (pkg.state === "approved") {
+    checks.push({ id, level: "ok", detail: "package.json approves the ffmpeg-static install script" });
+  }
+  return checks;
 }
 
 async function openrouterCheck(ctx: SetupContext): Promise<Check> {
@@ -229,6 +255,7 @@ export async function runChecks(ctx: SetupContext, deps: DoctorDeps = {}): Promi
   const now = (deps.now ?? (() => new Date()))();
   const checks: Check[] = [nodeCheck(deps.nodeVersion ?? process.versions.node)];
   checks.push(await fromProbe(ctx, "project.deps", "chromium"));
+  checks.push(...ffmpegChecks(ctx.projectRoot, (deps.ffmpeg ?? (() => ffmpegStatus()))()));
   checks.push(await fromProbe(ctx, "prereq.logins", "logins"));
   const scope = await ghScopeCheck(ctx);
   if (scope) checks.push(scope);

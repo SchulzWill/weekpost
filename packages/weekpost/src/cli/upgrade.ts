@@ -6,6 +6,7 @@
 // step; there is no --yes. An agent shell has no terminal, so an agent can run --plan but never --apply.
 import { applyUpgrade, Stopped, type ApplyUpgradeDeps } from "../upgrade/apply.ts";
 import { planUpgrade, type PlanDeps, type UpgradePlan } from "../upgrade/plan.ts";
+import { APPROVAL_NOTE } from "../setup/allowScripts.ts";
 import { projectPaths, type Out } from "./check.ts";
 import { hasTty, requireTty } from "./secrets.ts";
 
@@ -51,6 +52,7 @@ export function renderUpgradePlan(plan: UpgradePlan, out: Out): void {
     if (plan.files.length) out.log(`${LEGEND}\n`);
     for (const f of plan.files) out.log(`${f.state.padEnd(8)} ${f.path}${f.note ? `  (${f.note})` : ""}`);
     for (const f of plan.files.filter((x) => x.diff)) out.log(`\n${f.diff}`);
+    if (plan.packageJson === "add") out.log(`merge    package.json  (adds ${APPROVAL_NOTE})`);
     out.log(`${plan.toChange} to change, ${plan.unchanged} already current`);
   }
 

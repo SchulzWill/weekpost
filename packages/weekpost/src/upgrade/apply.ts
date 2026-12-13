@@ -8,6 +8,8 @@ import { buildContext } from "../cli/setup.ts";
 import type { Out } from "../cli/check.ts";
 import { ACTIONS } from "../setup/actions.ts";
 import { runApply, type Actions } from "../setup/apply.ts";
+import { afterApproval, ffmpegMissing, ffmpegStatus, type FfmpegStatus } from "../render/ffmpeg.ts";
+import { readPackageJson, withFfmpegApproved } from "../setup/allowScripts.ts";
 import { buildLock, LOCK_FILE, serializeLock, sha256 } from "../setup/template.ts";
 import { diffOf, planUpgradeFull, unsafePath, type PlanDeps } from "./plan.ts";
 
@@ -24,6 +26,8 @@ export type ApplyUpgradeDeps = PlanDeps & {
   actions?: Actions;
   /** Print the migration SQL instead of running it. */
   print?: boolean;
+  /** Whether the ffmpeg binary is there (tests). */
+  ffmpeg?: () => FfmpegStatus;
 };
 
 /** The terminal closed (Ctrl+D) or the prompt was interrupted. */
@@ -259,6 +263,14 @@ export async function applyUpgrade(projectRoot: string, out: Out, deps: ApplyUpg
         out.log(`  kept your ${f.path}; the new version is in ${side.path}. Merge what you want into ${f.path}, then delete ${side.path} (do not commit it).`);
       } else out.log(`  kept your ${f.path}`);
     }
+    if (plan.packageJson === "add") {
+      // Read again: `npm i` may have changed package.json since the plan.
+      const pkg = readPackageJson(projectRoot);
+      if (pkg.state === "missing") {
+        safeWrite(projectRoot, "package.json", Buffer.from(withFfmpegApproved(pkg.text)));
+        out.log('  updated package.json (added "allowScripts": {"ffmpeg-static": true}, so npm downloads ffmpeg for Reels)');
+      }
+    }
     // Every generated file is recorded as the new version, also the ones you kept: the next upgrade then sees them as
     // yours and does not ask again.
     for (const [path, content] of next) lockFiles[path] = sha256(content);
@@ -282,6 +294,9 @@ export async function applyUpgrade(projectRoot: string, out: Out, deps: ApplyUpg
 
   out.log(declinedDeploy ? "\nThe upgrade is applied, except for the Worker deploy." : "\nDone.");
   if (plan.steps?.length) out.log(`Setup steps still to do: ${plan.steps.map((s) => s.id).join(", ")} (see \`weekpost setup --plan\`).`);
+  const ff = (deps.ffmpeg ?? (() => ffmpegStatus()))();
+  // package.json approves the script now (unless you denied it): running it again downloads ffmpeg.
+  if (!ff.ok) out.log(ffmpegMissing(readPackageJson(projectRoot).state === "approved" ? afterApproval(ff) : ff));
   out.log("Next: review the changes with `git status` and `git diff` (`git checkout -- <file>` undoes a file), merge and delete any *.weekpost-new* file, then commit and open a pull request.");
   return 0;
 }

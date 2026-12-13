@@ -8,11 +8,15 @@ How a release is cut: see [Releasing](docs/releasing.md).
 
 ### You need to do
 
-(none yet)
+- If you use npm 12 or later: `package.json` must approve the `ffmpeg-static` install script (`"allowScripts": {"ffmpeg-static": true}`), or npm does not download ffmpeg and Reels fail. `npx weekpost upgrade --apply` adds it; or run `npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static`. Commit `package.json`, so CI gets ffmpeg too. With npm 11 or older, nothing breaks, but adding it now is harmless.
 
 ### Improvements
 
-(none yet)
+- `weekpost init` adds `"allowScripts": {"ffmpeg-static": true}` to `package.json` (name only, so it keeps matching when ffmpeg-static moves to a new version) and says what to run if the install already skipped the ffmpeg download.
+- `weekpost upgrade --plan` lists that entry on a `merge` line for `package.json` when it is missing, and `--apply` adds it. It leaves `"ffmpeg-static": false` alone and warns.
+- `weekpost doctor` has two new checks: `ffmpeg` fails when the binary is missing, with the command that fixes it; `npm.allow-scripts` warns when `package.json` does not approve the script, so a clean install (a new clone, CI) would get no ffmpeg.
+- `weekpost generate` stops before it pays for any image when the week has a Reel and ffmpeg is missing, and says how to fix it. Rendering a Reel without ffmpeg now gives that same message instead of a `spawn ENOENT` error.
+- The setup guides add `npm pkg set allowScripts.ffmpeg-static=true --json` before `npm i -D weekpost`. esbuild and fsevents, which npm may also list, work without their install scripts.
 
 ## 0.2.0 - 2026-12-12
 

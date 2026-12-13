@@ -19,6 +19,7 @@ import { ctaCardFor, imageJobs, musicFor, musicPath, publishVariant, realImageFi
 import { withBrowser, type Measure, type Render } from "../render/png.ts";
 import { MANIFEST_VERSION, manifestSchema, sha256File, verifyManifest, type Manifest } from "../render/manifest.ts";
 import { previewHtml } from "../render/preview.ts";
+import { ffmpegMissing, ffmpegStatus, type FfmpegStatus } from "../render/ffmpeg.ts";
 import { backgroundArgs, captionCues, chromeHtml, coverSecond, CTA_CARD_SECONDS, ctaCardHtml, cueHtml, mediaDuration, reelArgs, reelOverlays, runFfmpeg, segmentTextHtml, SIZE } from "../render/reel.ts";
 import { storyHtml } from "../render/story.ts";
 import { AUTO_STORY_CAPTION_NOTE, manualStoryNote, storyMode } from "../content/storyMode.ts";
@@ -32,7 +33,7 @@ const GENERATOR = `weekpost@${(JSON.parse(readFileSync(join(import.meta.dirname,
 const USAGE = "usage: weekpost generate <YYYY-Www> [--project=<dir>] [--root=content] [--post=<id>] [--fake-media]";
 
 // Returns the exit code.
-export async function runGenerate(args: string[], out: Out = console, cwd = process.cwd()): Promise<number> {
+export async function runGenerate(args: string[], out: Out = console, cwd = process.cwd(), tools: { ffmpeg?: () => FfmpegStatus } = {}): Promise<number> {
   const opt = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   const week = args.find((a) => !a.startsWith("--"));
   if (!week) {
@@ -62,6 +63,15 @@ export async function runGenerate(args: string[], out: Out = console, cwd = proc
   if (opt("post") && !weeks[0].posts.some((p) => p.id === opt("post"))) {
     out.error(`post ${opt("post")} not found in week ${week} (ids: ${weeks[0].posts.map((p) => p.id).join(", ")})`);
     return 1;
+  }
+
+  // Reels need ffmpeg: stop before any image is paid for, not at the first Reel.
+  if (weeks[0].posts.some((p) => p.type === "reel" && (!opt("post") || p.id === opt("post")))) {
+    const ff = (tools.ffmpeg ?? (() => ffmpegStatus()))();
+    if (!ff.ok) {
+      out.error(`error: ${ffmpegMissing(ff)}`);
+      return 1;
+    }
   }
 
   let client;
