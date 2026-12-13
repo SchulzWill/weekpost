@@ -5,7 +5,7 @@ description: Guides a person through installing weekpost, account by account, un
 
 # Set up weekpost, guided
 
-You walk a person through the setup. The accounts are theirs and the secrets never pass through you: you read the state, say the next step, print the exact command, and wait for them to run it in their own terminal. A first-timer needs about three hours, most of it creating accounts; the Meta app is the slow one.
+You walk a person through the setup. The accounts are theirs and the secrets never pass through you: you read the state, say the next step, print the exact command, and wait for them to run it in their own terminal. It is a one-time setup: the person does Meta's dashboards, enters the secrets at hidden prompts and runs the commands that write; you check the state and give the next step.
 
 Read-only commands are yours: `npx weekpost doctor --json` and `npx weekpost setup --plan --json`. Their output holds no secret. Everything that writes is the person's: `setup --apply`, `token`, `first-post`, `wrangler`, `gh auth login`.
 

@@ -2,11 +2,14 @@
 // Copies the template into a project directory and fills in the config from a few answers (typed in a terminal,
 // or read from --answers). Writes no secret and runs nothing outside the directory. If any file would be
 // overwritten it stops before writing anything and names the paths. It ends by running `weekpost check`.
+// The one existing file it changes is package.json: it adds the approval npm needs to download ffmpeg (allowScripts).
 import { cpSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import type { z } from "zod";
 import { configSchema } from "../config/schema.ts";
+import { afterApproval, ffmpegMissing, ffmpegStatus, type FfmpegStatus } from "../render/ffmpeg.ts";
+import { APPROVAL_NOTE, readPackageJson, withFfmpegApproved } from "../setup/allowScripts.ts";
 import { accountsConfig, answersSchema, buildLock, DEFAULT_LINK_BASE, LOCK_FILE, renderTemplate, serializeLock, type Answers } from "../setup/template.ts";
 import { runCheck, type Out } from "./check.ts";
 
@@ -21,6 +24,8 @@ export type InitDeps = {
   ask?: (question: string) => Promise<string>;
   /** Makes the `.claude/skills` link (tests make it fail to exercise the copy). */
   symlink?: (target: string, path: string) => void;
+  /** Whether the ffmpeg binary is there (tests). */
+  ffmpeg?: () => FfmpegStatus;
 };
 
 /** `.claude/skills` (Claude Code) and `.agents/skills` (Codex) point at `skills/`. npm drops symlinks too, so init creates them. */
@@ -173,6 +178,8 @@ export async function runInit(args: string[], out: Out = console, cwd = process.
   const copied = SKILLS_LINKS.filter((l) => linkSkills(dir, l, deps.symlink ?? ((t, p) => symlinkSync(t, p, "dir"))) === "copy");
   out.log(`wrote ${files.length} files and ${LOCK_FILE} to ${dir}${copied.length ? ` (${copied.join(" and ")} ${copied.length > 1 ? "are copies" : "is a copy"} of skills/: symbolic links are not available here, so keep them in step)` : ""}`);
 
+  const ffmpegNotes = approveFfmpeg(dir, out, deps.ffmpeg ?? (() => ffmpegStatus()));
+
   out.log("\nRunning weekpost check:");
   const checked = await runCheck([`--project=${dir}`], out, cwd);
   out.log(
@@ -181,8 +188,29 @@ export async function runInit(args: string[], out: Out = console, cwd = process.
       checked === 0 ? "The config is valid." : "The check above lists what is left to fix. Replace the placeholder font and logo in assets/ with your own. If it says it cannot find module 'weekpost', install weekpost in this directory first (npm i -D weekpost).",
       `PRIVACY.md is a generic policy${answers.contact?.trim() ? "" : " (fill in <CONTACT>)"}: read it, publish it on a public page and give Meta that URL (docs/setup.md, step 4).`,
       "Next: edit weekpost.config.ts (brand colors, font, logo, and link.base if you kept the placeholder). If you have not yet, run `npx playwright install chromium`.",
-      "Heads up: installing weekpost downloads ffmpeg-static, about 44 MB.",
+      "Heads up: installing weekpost downloads ffmpeg-static (about 44 MB) once package.json approves it.",
+      ...ffmpegNotes,
     ].join("\n"),
   );
   return 0;
+}
+
+/**
+ * Adds the ffmpeg-static approval to an existing package.json (npm 12 skips the script that downloads ffmpeg without
+ * it) and returns what is left for you to do, for the closing notes.
+ */
+function approveFfmpeg(dir: string, out: Out, status: () => FfmpegStatus): string[] {
+  const pkg = readPackageJson(dir);
+  if (pkg.state === "absent") {
+    return ["There is no package.json here. Before installing weekpost, run `npm init -y` and `npm pkg set allowScripts.ffmpeg-static=true --json`, so npm downloads ffmpeg for Reels."];
+  }
+  if (pkg.state === "invalid") return ["package.json is not valid JSON, so the ffmpeg-static approval was not added. Fix it, then run `npm pkg set allowScripts.ffmpeg-static=true --json`."];
+  if (pkg.state === "missing") {
+    writeFileSync(join(dir, "package.json"), withFfmpegApproved(pkg.text));
+    out.log(`added ${APPROVAL_NOTE}. Commit it.`);
+  }
+  const s = status();
+  if (s.ok) return [];
+  // Approved now, but the install already skipped the download: running the script again is enough.
+  return [ffmpegMissing(pkg.state === "denied" ? s : afterApproval(s))];
 }

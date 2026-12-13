@@ -1,11 +1,11 @@
 # Upgrading a project
 
-How to move a project you already set up to a newer weekpost. It usually takes a few minutes; longer if you edited generated files. Run step 3 yourself in a terminal.
+How to move a project you already set up to a newer weekpost. Run step 3 (`upgrade --apply`) yourself in a terminal.
 
 Before you start, read the "You need to do" part of every release between your version and the new one in the [CHANGELOG](../CHANGELOG.md).
 
 0. **Start clean.** The project must be a git repository, with your changes to generated files (workflows, `worker/`, skills, agent settings) committed or stashed; `--plan` blocks otherwise.
-1. **Install the new version.** `npm i -D weekpost@latest`. Then run `npx weekpost doctor`: it warns if `gh` cannot push workflow changes.
+1. **Install the new version.** `npm i -D weekpost@latest`. Then run `npx weekpost doctor`: it warns if `gh` cannot push workflow changes, and fails if ffmpeg is missing (see [npm 12 and ffmpeg](#npm-12-and-ffmpeg)).
 2. **Read the plan.** `npx weekpost upgrade --plan` lists what would change and writes nothing: no file, no database, no GitHub. It exits 1 if something blocks the upgrade (it says what). Your agent can run this one.
 3. **Apply it, yourself.** `npx weekpost upgrade --apply`. It needs a terminal; there is no `--yes`. It asks before the database migrations, before replacing or deleting a file you edited, and before the Worker deploy. Files you never edited and the lock are written without asking. A coding agent has no terminal, and the command refuses to run without one, so only you run it. The template's agent permissions also deny it, but only from this version on: a project set up earlier gets that rule from this upgrade (unless you keep your own edited `.claude/settings.json` or `.codex/rules/weekpost.rules`; then copy the `upgrade --apply` rules from the template).
 4. **Review.** `git status` and `git diff` show every file it changed. The Worker deploy at the end of `--apply` goes live before this review. To review first, answer no to the deploy, review and merge, then run `npx weekpost setup --apply --only=worker.deploy`. If you skip the deploy, keep Stories `manual` with no fallback (`stories.fallbackAfterMinutes: null`) until you deploy.
@@ -23,6 +23,10 @@ It goes in this order. If a step fails, the later ones do not run, and running `
 | 4. Worker | Offers to deploy `worker/` to your live Worker, using what is on disk now (not yet committed). Scheduled posts use it from the next run. | The deploy is live. To go back, restore the previous `worker/` (`git checkout HEAD -- worker/` before you commit, or `git checkout <previous-commit> -- worker/` after) and run `npx weekpost setup --apply --only=worker.deploy`. |
 
 Because the database goes first, a failure there leaves your files exactly as they were.
+
+### npm 12 and ffmpeg
+
+From npm 12 on, npm skips the install scripts of dependencies unless `package.json` approves them, and Reels need the ffmpeg that the `ffmpeg-static` script downloads. If your `package.json` has no `"allowScripts": {"ffmpeg-static": true}`, `--plan` lists it on a `merge` line for `package.json`, and step 2 of `--apply` adds that entry and changes nothing else in the file. If you set `"ffmpeg-static": false` yourself, the upgrade leaves it and warns. If ffmpeg is still missing afterwards (`--apply` and `doctor` say so), run `npm rebuild ffmpeg-static`. Commit `package.json` with the rest.
 
 ### Files you edited
 

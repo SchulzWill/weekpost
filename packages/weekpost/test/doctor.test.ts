@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { metricsWorkflowCheck, runDoctor, unpinnedActions, type Check, type DoctorDeps } from "../src/cli/doctor.ts";
+import { ffmpegChecks, metricsWorkflowCheck, runDoctor, unpinnedActions, type Check, type DoctorDeps } from "../src/cli/doctor.ts";
 import { main } from "../src/cli/main.ts";
 import { GRAPH_VERSIONS, graphVersionStatus } from "../src/setup/graphVersions.ts";
 import type { RunResult } from "../src/setup/runner.ts";
@@ -358,5 +358,31 @@ describe("weekpost doctor", () => {
       console.log = log;
       console.error = err;
     }
+  });
+});
+
+describe("ffmpegChecks", () => {
+  const MISSING = { ok: false as const, detail: "npm did not run the ffmpeg-static install script", fix: "npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static" };
+  const project = (pkg?: string) => {
+    const dir = mkdtempSync(join(tmpdir(), "weekpost-ffmpeg-"));
+    if (pkg !== undefined) writeFileSync(join(dir, "package.json"), pkg);
+    return dir;
+  };
+
+  it("fails without the binary, with the command that approves and downloads it", () => {
+    expect(ffmpegChecks(project("{}"), MISSING)).toEqual([{ id: "ffmpeg", level: "fail", detail: "ffmpeg is missing, and Reels need it: npm did not run the ffmpeg-static install script", fix: MISSING.fix }]);
+  });
+
+  it("only rebuilds when package.json already approves the script", () => {
+    expect(ffmpegChecks(project('{"allowScripts":{"ffmpeg-static":true}}'), MISSING)[0]).toMatchObject({ level: "fail", fix: "npm rebuild ffmpeg-static" });
+  });
+
+  it("warns when the binary is there but a clean install would not get it", () => {
+    const ok = { ok: true as const, path: "/x/ffmpeg" };
+    expect(ffmpegChecks(project("{}"), ok).map((c) => `${c.id}:${c.level}`)).toEqual(["ffmpeg:ok", "npm.allow-scripts:warn"]);
+    expect(ffmpegChecks(project('{"allowScripts":{"ffmpeg-static@5.3.0":true}}'), ok)[1]?.level).toBe("warn");
+    expect(ffmpegChecks(project('{"allowScripts":{"ffmpeg-static":false}}'), ok)[1]).toMatchObject({ level: "warn", fix: MISSING.fix });
+    expect(ffmpegChecks(project('{"allowScripts":{"ffmpeg-static":true}}'), ok).map((c) => c.level)).toEqual(["ok", "ok"]);
+    expect(ffmpegChecks(project(), ok).map((c) => c.id)).toEqual(["ffmpeg"]);
   });
 });

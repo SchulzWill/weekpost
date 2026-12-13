@@ -2,14 +2,14 @@
 
 The guided setup, from an empty folder to a first public post. Back to the [README](../README.md).
 
-This is the guided path. If your agent is Claude Code or Codex, you can ask it to run the `setup-guide` skill instead. A first-timer who follows it in order should finish in about three hours, most of it creating accounts (allow extra time if you have no Meta business portfolio yet). Every command below is a `weekpost` subcommand; `npx weekpost` alone prints the list of commands and their options.
+This is the guided path. If your agent is Claude Code or Codex, you can ask it to run the `setup-guide` skill instead: it checks what is done and gives you the next step and the exact command, while you do the parts only a person can do (Meta's dashboards, the secrets at hidden prompts, and the commands that write, such as `setup --apply` and `token`). It is a one-time setup, and creating a Meta business portfolio, if you have none yet, is part of it. Every command below is a `weekpost` subcommand; `npx weekpost` alone prints the list of commands and their options.
 
 ### 1. Before you start
 
 You need:
 
 - Node 22 or later, and `git`.
-- The [GitHub CLI](https://cli.github.com) (`gh`), logged in with `gh auth login`. The repository for your content must exist on GitHub and be your `origin` before step 5: `setup` creates the label, the secrets and the environment there.
+- The [GitHub CLI](https://cli.github.com) (`gh`), logged in with `gh auth login`. **The repository for your content must exist on GitHub and be your `origin` before step 5**: `setup` creates the label, the secrets and the environment there.
 - A professional (Business or Creator) Instagram account that you own or manage. A personal account cannot publish through the API.
 - A public web page for a privacy policy (any URL you control; a one-page site or a repository page is enough). Meta asks for its address when you create the app (step 4).
 
@@ -34,13 +34,14 @@ weekpost is an npm package, and the template that `init` copies ships inside it.
 ```sh
 mkdir my-brand-social && cd my-brand-social
 git init && npm init -y
+npm pkg set allowScripts.ffmpeg-static=true --json
 npm i -D weekpost
 npx playwright install chromium
 ```
 
-You may see a warning that lists esbuild, ffmpeg-static or fsevents as packages with install scripts. The install works without approving anything.
+The `npm pkg set` line approves the install script of `ffmpeg-static`, which downloads the ffmpeg that Reels need: from npm 12 on, npm skips dependency install scripts that `package.json` does not approve. `init` adds the same entry if it is missing; commit `package.json` so CI gets ffmpeg too. npm may still list esbuild or fsevents as packages with install scripts: weekpost works without them, so leave them as they are. If you installed without that line and `npx weekpost doctor` says ffmpeg is missing, run `npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static`.
 
-The local secrets file is named after the folder and a short hash of its full path, like `~/.config/weekpost/my-brand-social-1a2b3c4d.env`, so two folders with the same name never share secrets. 
+The local secrets file is named after the folder and a short hash of its full path, like `~/.config/weekpost/my-brand-social-1a2b3c4d.env`, so two folders with the same name never share secrets.
 
 ### 3. Start the project
 
@@ -58,7 +59,7 @@ The config holds no secret.
 
 ### 4. Create the accounts
 
-You create three accounts. Keep each value at hand; step 5 asks for them at hidden prompts and never accepts them as command arguments. Dashboards change their labels from time to time: if a name below is not on your screen, look for the closest one.
+Besides GitHub (step 1), you create four accounts here. Keep each value at hand; step 5 asks for them at hidden prompts and never accepts them as command arguments. Dashboards change their labels from time to time: if a name below is not on your screen, look for the closest one.
 
 **Supabase** ([supabase.com](https://supabase.com))
 
@@ -71,6 +72,13 @@ You create three accounts. Keep each value at hand; step 5 asks for them at hidd
 
 1. Create a free account. Nothing else to configure in the dashboard: `setup` deploys the Worker with `wrangler`.
 2. Run `npx wrangler@4 login` and approve in the browser.
+
+**OpenRouter** ([openrouter.ai](https://openrouter.ai))
+
+OpenRouter is the media provider: it generates the images and the narration and runs the image check. It is the only provider weekpost supports today; local models and other endpoints are not supported yet.
+
+1. Create an account and add a few dollars of credit.
+2. Settings, Keys: create an API key with a credit limit. Keep it for step 5.
 
 **Meta app** ([developers.facebook.com](https://developers.facebook.com))
 
