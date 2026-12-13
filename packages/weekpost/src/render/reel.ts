@@ -2,8 +2,8 @@
 // version shows the narration captions; the silent one, each segment's title), always outside the strips the
 // Instagram UI covers. Pure functions (timings, captions, ffmpeg arguments) + the edges (layer HTML, ffmpeg-static).
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import { esc, rgba, type Brand } from "./brand.ts";
+import { ffmpegBin, ffmpegMissing, ffmpegStatus } from "./ffmpeg.ts";
 
 type Account = string; // account id from the config
 
@@ -219,10 +219,10 @@ p{position:absolute;left:${SIDE}px;right:${SAFE.right}px;top:${SAFE.top + 260}px
 
 // --- ffmpeg-static ---
 
-export const ffmpegBin = (): string => {
-  const path = createRequire(import.meta.url)("ffmpeg-static") as string | null;
-  if (!path) throw new Error("ffmpeg-static has no binary: run `npm install-scripts approve ffmpeg-static` and `npm rebuild ffmpeg-static`");
-  return path;
+/** A spawn failure (ENOENT, EACCES) means the binary is gone or not executable: say how to fix it, not just the code. */
+const spawnError = (e: Error) => {
+  const s = ffmpegStatus();
+  return s.ok ? e : new Error(ffmpegMissing(s));
 };
 
 export function runFfmpeg(args: string[]): Promise<string> {
@@ -230,7 +230,7 @@ export function runFfmpeg(args: string[]): Promise<string> {
     const proc = spawn(ffmpegBin(), args);
     let stderr = "";
     proc.stderr.on("data", (d) => (stderr += d));
-    proc.on("error", reject);
+    proc.on("error", (e) => reject(spawnError(e)));
     proc.on("close", (code) => (code === 0 ? resolve(stderr) : reject(new Error(`ffmpeg exited with ${code}: ${stderr.slice(-600)}`))));
   });
 }
@@ -241,7 +241,7 @@ export async function mediaDuration(file: string): Promise<number> {
     const proc = spawn(ffmpegBin(), ["-hide_banner", "-i", file]);
     let err = "";
     proc.stderr.on("data", (d) => (err += d));
-    proc.on("error", reject);
+    proc.on("error", (e) => reject(spawnError(e)));
     proc.on("close", () => resolve(err));
   });
   const d = parseDuration(stderr);

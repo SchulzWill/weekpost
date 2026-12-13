@@ -8,6 +8,8 @@ When `doctor`, `first-post` or `metrics` reports a problem. Back to the [README]
 |---|---|---|
 | `node: ... needs 22 or newer` | old Node | install Node 22 or later |
 | `chromium` fails | Playwright browser missing | `npx weekpost setup --apply --only=project.deps` |
+| `ffmpeg` fails, or `generate` says "ffmpeg is missing" | npm skipped the `ffmpeg-static` install script, which downloads ffmpeg: from npm 12 on, npm skips dependency install scripts that `package.json` does not approve (and `--ignore-scripts` always skips them) | `npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static`, then commit `package.json` |
+| `npm.allow-scripts` warns | ffmpeg is installed here, but `package.json` does not approve its install script, so a clean install (a new clone, CI) would get no ffmpeg | `npm pkg set allowScripts.ffmpeg-static=true --json`, then commit `package.json` |
 | `logins` fails: not logged in | `gh` or `wrangler` has no session | `gh auth login` and `npx wrangler@4 login`, then `doctor` again (step 4 of [setup](setup.md#4-create-the-accounts)) |
 | `openrouter`: key rejected | wrong or revoked key | create a new key, then `npx weekpost setup --apply --only=github.secrets` |
 | `openrouter` warns: no credit limit | key without a cap | set a limit at openrouter.ai/settings/keys |

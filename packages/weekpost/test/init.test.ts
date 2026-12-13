@@ -129,7 +129,49 @@ describe("weekpost init", () => {
     const dir = tmp();
     writeFileSync(join(dir, "package.json"), "{}");
     expect(await runInit([dir, `--answers=${answersFile(ANSWERS)}`], cap().out)).toBe(0);
-    expect(readFileSync(join(dir, "package.json"), "utf8")).toBe("{}");
+    // The only change to an existing file: the approval npm 12 needs to download ffmpeg.
+    expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))).toEqual({ allowScripts: { "ffmpeg-static": true } });
+  });
+
+  it("approves the ffmpeg-static install script in package.json, keeping the rest of it", async () => {
+    const dir = tmp();
+    writeFileSync(join(dir, "package.json"), '{\n    "name": "x",\n    "allowScripts": { "sharp@1.0.0": true }\n}\n');
+    const c = cap();
+    expect(await runInit([dir, `--answers=${answersFile(ANSWERS)}`], c.out, process.cwd(), { ffmpeg: () => ({ ok: true, path: "/bin/ffmpeg" }) })).toBe(0);
+    expect(readFileSync(join(dir, "package.json"), "utf8")).toBe('{\n    "name": "x",\n    "allowScripts": {\n        "sharp@1.0.0": true,\n        "ffmpeg-static": true\n    }\n}\n');
+    expect(c.text()).toContain('added "allowScripts": {"ffmpeg-static": true} to package.json');
+    expect(c.text()).toContain("does not approve). Commit it.");
+    expect(c.text()).toContain("downloads ffmpeg-static (about 44 MB) once package.json approves it.");
+    expect(c.text()).not.toContain("ffmpeg is missing");
+  });
+
+  it("says how to download ffmpeg when the install skipped it", async () => {
+    const dir = tmp();
+    writeFileSync(join(dir, "package.json"), "{}\n");
+    const c = cap();
+    const missing = { ok: false as const, detail: "npm did not run the ffmpeg-static install script", fix: "npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static" };
+    expect(await runInit([dir, `--answers=${answersFile(ANSWERS)}`], c.out, process.cwd(), { ffmpeg: () => missing })).toBe(0);
+    // package.json approves it now, so only the rebuild is left.
+    expect(c.text()).toContain("ffmpeg is missing, and Reels need it: npm did not run the ffmpeg-static install script. Fix: npm rebuild ffmpeg-static");
+  });
+
+  it("leaves a denial of the ffmpeg-static script alone and says what it costs", async () => {
+    const dir = tmp();
+    const text = '{ "allowScripts": { "ffmpeg-static": false } }';
+    writeFileSync(join(dir, "package.json"), text);
+    const c = cap();
+    const missing = { ok: false as const, detail: "npm did not run the ffmpeg-static install script", fix: "npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static" };
+    expect(await runInit([dir, `--answers=${answersFile(ANSWERS)}`], c.out, process.cwd(), { ffmpeg: () => missing })).toBe(0);
+    expect(readFileSync(join(dir, "package.json"), "utf8")).toBe(text);
+    expect(c.text()).toContain("Fix: npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static");
+  });
+
+  it("without a package.json says to approve the script before installing", async () => {
+    const dir = tmp();
+    const c = cap();
+    expect(await runInit([dir, `--answers=${answersFile(ANSWERS)}`], c.out)).toBe(0);
+    expect(existsSync(join(dir, "package.json"))).toBe(false);
+    expect(c.text()).toContain("npm pkg set allowScripts.ffmpeg-static=true --json");
   });
 
   it("without a terminal and without --answers refuses with code 2", async () => {
