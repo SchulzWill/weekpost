@@ -94,8 +94,15 @@ describe("parseConfig: valid input", () => {
 
   it("accepts an optional media.visionHint and rejects an empty one", () => {
     expect(parseConfig({ ...valid(), media: { visionHint: "Photos of vegetable gardens" } }).config.media.visionHint).toBe("Photos of vegetable gardens");
-    expect(parseConfig(valid()).config.media).toEqual({});
+    expect(parseConfig(valid()).config.media).toEqual({ aiDisclosure: true });
     expect(() => parseConfig({ ...valid(), media: { visionHint: "  " } })).toThrow();
+  });
+
+  it("turns AI disclosure on by default, and off only with an explicit media.aiDisclosure: false", () => {
+    expect(parseConfig(valid()).config.media.aiDisclosure).toBe(true);
+    expect(parseConfig({ ...valid(), media: { visionHint: "Gardens" } }).config.media.aiDisclosure).toBe(true);
+    expect(parseConfig({ ...valid(), media: { aiDisclosure: false } }).config.media.aiDisclosure).toBe(false);
+    expect(() => parseConfig({ ...valid(), media: { aiDisclosure: "no" } })).toThrow(/media.aiDisclosure: use true or false/);
   });
 
   it("accepts cta null (turns the CTA check off)", () => {

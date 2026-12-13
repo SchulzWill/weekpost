@@ -1,4 +1,4 @@
-// SQL suite for migrations/0001 to 0007. Needs a real Postgres (not part of `npm test`):
+// SQL suite for migrations/0001 to 0008. Needs a real Postgres (not part of `npm test`):
 //   docker run -d --name weekpost-test-pg -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:17-alpine
 //   WEEKPOST_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:55432/postgres npm run test:db
 // The suite creates and drops its own databases (prefix wp_test_) and the Supabase-style roles
@@ -15,6 +15,7 @@ const MIGRATION_4 = readFileSync(new URL("../../migrations/0004_operator_functio
 const MIGRATION_5 = readFileSync(new URL("../../migrations/0005_metrics.sql", import.meta.url), "utf8");
 const MIGRATION_6 = readFileSync(new URL("../../migrations/0006_token_login.sql", import.meta.url), "utf8");
 const MIGRATION_7 = readFileSync(new URL("../../migrations/0007_stories.sql", import.meta.url), "utf8");
+const MIGRATION_8 = readFileSync(new URL("../../migrations/0008_ai_disclosure.sql", import.meta.url), "utf8");
 const ROLES = ["service_role", "anon", "authenticated"];
 const PREFIX = "wp_test_";
 
@@ -47,7 +48,7 @@ async function connect(db: string): Promise<Client> {
 }
 
 /** Creates a fresh database and applies the migrations (only the first when `upTo` is 1, the first two when 2). */
-async function freshDb(upTo = 7): Promise<Client> {
+async function freshDb(upTo = 8): Promise<Client> {
   const name = `${PREFIX}${process.pid}_${counter++}`;
   await admin.query(`create database ${name}`);
   const c = await connect(name);
@@ -58,6 +59,7 @@ async function freshDb(upTo = 7): Promise<Client> {
   if (upTo >= 5) await c.query(MIGRATION_5);
   if (upTo >= 6) await c.query(MIGRATION_6);
   if (upTo >= 7) await c.query(MIGRATION_7);
+  if (upTo >= 8) await c.query(MIGRATION_8);
   return c;
 }
 
@@ -104,7 +106,7 @@ describe("0001_queue.sql: apply", () => {
   it("applies on a clean Postgres without the Supabase roles", async () => {
     const c = await freshDb();
     const { rows } = await c.query("select version from public.weekpost_schema");
-    expect(rows).toEqual([{ version: 7 }]);
+    expect(rows).toEqual([{ version: 8 }]);
     const roles = await admin.query("select rolname from pg_roles where rolname = any($1)", [ROLES]);
     expect(roles.rows).toEqual([]);
   });
@@ -953,5 +955,24 @@ describe("0007_stories.sql", () => {
       expect(await can("anon")).toBe(false);
       expect(await can("authenticated")).toBe(false);
     }
+  });
+});
+
+describe("0008_ai_disclosure.sql", () => {
+  it("upgrades a 0007 database: existing rows have no recorded flag (null), and the schema is 8", async () => {
+    const c = await freshDb(7);
+    await insertPost(c, POST);
+    await c.query(MIGRATION_8);
+    expect((await c.query("select version from public.weekpost_schema")).rows).toEqual([{ version: 8 }]);
+    expect((await c.query("select ai_generated from public.weekpost_posts")).rows).toEqual([{ ai_generated: null }]);
+  });
+
+  it("an insert without ai_generated (an older CLI) leaves it null; the claim returns the column", async () => {
+    const c = await freshDb();
+    await insertPost(c, POST);
+    await insertPost(c, "2026-10-26-tip-b");
+    await c.query("update public.weekpost_posts set ai_generated = true where post_id = $1", [POST]);
+    const { rows } = await c.query("select post_id, ai_generated from public.weekpost_claim(5) order by post_id");
+    expect(rows).toEqual([{ post_id: POST, ai_generated: true }, { post_id: "2026-10-26-tip-b", ai_generated: null }]);
   });
 });

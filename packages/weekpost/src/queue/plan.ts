@@ -6,7 +6,7 @@ import { contentHash } from "../content/hash.ts";
 import type { Post } from "../content/post.ts";
 import { captionFor } from "../lint/caption.ts";
 import type { Manifest } from "../render/manifest.ts";
-import { realImageFile } from "../render/jobs.ts";
+import { hasAiMedia, realImageFile } from "../render/jobs.ts";
 import { storyMode } from "../content/storyMode.ts";
 import type { ModeSwitch, NewRow, QueueRow } from "./types.ts";
 
@@ -157,6 +157,8 @@ export function planWeek(input: PlanInput): { rows: PlannedRow[]; uploads: Uploa
         caption, media: media.publish.map(to), cover: cover ? to(cover) : null,
         link: post.link?.[acc] ?? null, contentHash: hash,
         mediaHash: mediaHashOf(media.publish.map((f) => fileHashes[f]), cover ? fileHashes[cover] : null),
+        // The Worker sends `is_ai_generated` for it. Off in the config: false for every row.
+        aiGenerated: config.media.aiDisclosure && hasAiMedia(post, acc),
         ...(mode === "manual"
           ? { status: "manual" as const, publishMode: "manual" as const, fallbackAt: fallbackMin == null ? null : new Date(new Date(publishAt).getTime() + fallbackMin * 60_000).toISOString() }
           : { ...(post.type === "story" ? { status: "scheduled" as const } : {}), publishMode: "auto" as const, fallbackAt: null }),
@@ -282,11 +284,15 @@ export function planUpserts(
       // Content only: the status, the mode and the deadline of a row that stays as it is are not written.
       const { status: _s, publishMode: _m, fallbackAt: _f, ...content } = row;
       const keep: PlannedRow = switches || retrying || found.status === "failed" ? content : row;
-      if (found.contentHash === row.contentHash && (found.mediaHash ?? null) === row.mediaHash && sameInstant(found.publishAt, publishAt) && !deadlineMoved) {
+      // A row read from a database before migration 0008 has no `aiGenerated` at all: nothing to compare. Null (written by an
+      // older CLI) or another value (`media.aiDisclosure` changed) is an update.
+      const aiSame = found.aiGenerated === undefined || row.aiGenerated === undefined || (found.aiGenerated ?? null) === row.aiGenerated;
+      if (found.contentHash === row.contentHash && (found.mediaHash ?? null) === row.mediaHash && aiSame && sameInstant(found.publishAt, publishAt) && !deadlineMoved) {
         skipped.push({ key: key(row), reason: switches ? `status is ${found.status}` : "already queued, unchanged" });
       } else {
         // Filling in the hash of a row written before it existed changes nothing the publisher would act on.
-        const backfill = found.contentHash === row.contentHash && sameInstant(found.publishAt, publishAt) && found.mediaHash == null;
+        // So does changing only the AI disclosure: the row keeps its time.
+        const backfill = found.contentHash === row.contentHash && sameInstant(found.publishAt, publishAt) && (found.mediaHash == null || (found.mediaHash === row.mediaHash && !aiSame));
         const late = backfill || retrying ? null : past(row, publishAt);
         if (stale) skipped.push(stale);
         else if (late) skipped.push(late);

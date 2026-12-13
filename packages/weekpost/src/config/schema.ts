@@ -113,7 +113,14 @@ export const configSchema = z.strictObject({
     })
     .default({ maxSeconds: 20 }),
   // visionHint: one sentence about the project's subject, added to the image-versus-text check prompt.
-  media: z.strictObject({ visionHint: text("vision hint").optional() }).default({}),
+  // aiDisclosure: tell Instagram that a post with AI-generated media (an image from image_prompt, AI narration) is
+  // AI-generated, so it shows the "AI info" label. On by default; false turns it off, and disclosure is then up to you.
+  media: z
+    .strictObject({
+      visionHint: text("vision hint").optional(),
+      aiDisclosure: z.boolean({ error: "media.aiDisclosure: use true or false" }).default(true),
+    })
+    .default({ aiDisclosure: true }),
   budget: z.strictObject({ weeklyUsd: z.number().gt(0, "must be greater than 0") }).default({ weeklyUsd: 5 }),
   // previewLabel: the pull request label that starts the media preview in CI (keep it equal to the label in weekpost-preview.yml).
   ci: z.strictObject({ previewLabel: text("preview label").refine((v) => !/[,\n]/.test(v) && v.length <= 50, "use one label of up to 50 characters, without commas") }).default({ previewLabel: "media-ok" }),

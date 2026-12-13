@@ -84,6 +84,37 @@ describe("publishing by type", () => {
   });
 });
 
+describe("AI disclosure (is_ai_generated)", () => {
+  const containers = (meta: { calls: { path: string; params: Record<string, string> }[] }) => meta.calls.filter((c) => c.path.endsWith("/media")).map((c) => c.params);
+
+  it("a row marked aiGenerated sends is_ai_generated=true on the container of each type, and only on the carousel parent", async () => {
+    const { db, meta, run } = setup([
+      post({ postId: "c", aiGenerated: true, media: ["2026-W42/c/main/slide-01.jpg", "2026-W42/c/main/slide-02.jpg", "2026-W42/c/main/slide-03.jpg"] }),
+      post({ postId: "i", aiGenerated: true, media: ["2026-W42/i/main/slide-01.jpg"] }),
+      post({ postId: "r", type: "reel", aiGenerated: true, media: ["2026-W42/r/main/video.mp4"] }),
+      post({ postId: "s", type: "story", aiGenerated: true, media: ["2026-W42/s/main/story.jpg"] }),
+    ]);
+    await run(4);
+    const all = containers(meta);
+    const children = all.filter((p) => p.is_carousel_item === "true");
+    expect(children).toHaveLength(3);
+    expect(children.every((p) => !("is_ai_generated" in p))).toBe(true);
+    const parents = all.filter((p) => p.is_carousel_item !== "true");
+    expect(parents.map((p) => [p.media_type ?? "IMAGE", p.is_ai_generated])).toEqual([["CAROUSEL", "true"], ["IMAGE", "true"], ["REELS", "true"], ["STORIES", "true"]]);
+    expect(db.rows.every((r) => r.status === "published")).toBe(true);
+  });
+
+  it("false, null or absent (a row from an older CLI or database) sends nothing", async () => {
+    const { meta, run } = setup([
+      post({ postId: "a", aiGenerated: false }),
+      post({ postId: "b", type: "reel", aiGenerated: null, media: ["2026-W42/b/main/video.mp4"] }),
+      post({ postId: "c", type: "story", media: ["2026-W42/c/main/story.jpg"] }),
+    ]);
+    await run(3);
+    expect(containers(meta).every((p) => !("is_ai_generated" in p))).toBe(true);
+  });
+});
+
 describe("Reel still processing", () => {
   it("not done in this run: keeps the container, goes back to the queue without spending an attempt; the next run resumes without a new container", async () => {
     const { db, meta, storage, run } = setup([post({ postId: "r", type: "reel", media: ["2026-W42/r/main/video.mp4"] })]);

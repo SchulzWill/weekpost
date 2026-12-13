@@ -172,6 +172,9 @@ Not yet. Instagram only, through Meta's Instagram API (Unified login for new app
 **Does it publish Stories?**
 Yes, if you set them to `auto`: the Worker posts the image at its time, with no caption and no link sticker (the image shows your CTA). `manual` Stories (the default) keep the link sticker: weekpost opens a GitHub issue (label `story`) up to an hour before each one, `package` gives you the files, and you post it by hand. A manual Story can have a fallback time, after which weekpost posts it without the sticker. See [Stories](docs/operate.md#stories).
 
+**Are posts labeled as AI?**
+Yes: by default, posts with AI images or narration carry Instagram's AI label. See [AI label](docs/operate.md#ai-label).
+
 **Does my data go to a weekpost server?**
 No. There is none. Your content lives in your repo, the queue in your Supabase project and the Worker in your Cloudflare account. Calls go only to the services you configure: OpenRouter, Supabase, Cloudflare, GitHub and Meta.
 
