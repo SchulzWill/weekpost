@@ -8,6 +8,16 @@ How a release is cut: see [Releasing](docs/releasing.md).
 
 ### You need to do
 
+(none yet)
+
+### Improvements
+
+(none yet)
+
+## 0.2.1 - 2026-12-13
+
+### You need to do
+
 - If you use npm 12 or later: `package.json` must approve the `ffmpeg-static` install script (`"allowScripts": {"ffmpeg-static": true}`), or npm does not download ffmpeg and Reels fail. `npx weekpost upgrade --apply` adds it; or run `npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static`. Commit `package.json`, so CI gets ffmpeg too. With npm 11 or older, nothing breaks, but adding it now is harmless.
 - Run migration `0008_ai_disclosure.sql` (`npx weekpost upgrade --apply` runs it first; or `npx weekpost setup --apply --only=db.migrate`) before your next `enqueue` (the step that runs when you merge), which writes the new column. Without it, the enqueue on your next merge fails. It only adds a column, so the previous Worker and CLI keep running. Posts already queued go out without the AI label until their week is enqueued again (merge a change to that week, or run the `weekpost-enqueue` workflow by hand with the week's pull request number while its preview exists, 30 days); see [AI label](docs/operate.md#ai-label).
 
