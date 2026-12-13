@@ -555,3 +555,39 @@ describe("story publish modes (migration 0007)", () => {
     expect(calls[1]!.url).toContain("status=eq.published&publish_mode=eq.manual&media_id=not.is.null&published_at=gte.2026-10-01T00%3A00%3A00Z");
   });
 });
+
+describe("AI disclosure (migration 0008)", () => {
+  function seq(...responses: unknown[]) {
+    const queue = [...responses];
+    const m = mock(() => queue.shift() ?? []);
+    return { ...m, db: supabaseDb("https://x.supabase.co", SECRET, m.fetchFn) };
+  }
+  const base = { account: "en", week: "2026-W44", publishAt: "2026-10-26T12:00:00Z", caption: "hi", media: ["a.jpg"], cover: null, link: null, contentHash: "h", mediaHash: "m", type: "carousel" as const };
+
+  it("insert sends ai_generated on every row once one row names it, and leaves it out otherwise", async () => {
+    const named = seq(null);
+    await named.db.insert([{ ...base, postId: "p1", aiGenerated: true }, { ...base, postId: "p2" }]);
+    expect((body(named.calls[0]!) as Record<string, unknown>[]).map((r) => r.ai_generated)).toEqual([true, null]);
+    const none = seq(null);
+    await none.db.insert([{ ...base, postId: "p1" }]);
+    expect((body(none.calls[0]!) as Record<string, unknown>[]).every((r) => !("ai_generated" in r))).toBe(true);
+  });
+
+  it("a content edit writes ai_generated only when the caller names it", async () => {
+    const c = { caption: "x", publishAt: "t", media: ["a.jpg"], cover: null, link: null, contentHash: "h", mediaHash: "m" };
+    const named = seq([raw()]);
+    await named.db.updateContent(K, { ...c, aiGenerated: false });
+    expect(body(named.calls[0]!)).toMatchObject({ ai_generated: false });
+    const unnamed = seq([raw()]);
+    await unnamed.db.updateContent(K, c);
+    expect(body(unnamed.calls[0]!)).not.toHaveProperty("ai_generated");
+  });
+
+  it("maps ai_generated, null when not recorded, and absent on a database before 0008", async () => {
+    const { db } = seq([raw({ ai_generated: true }), raw({ ai_generated: null }), raw()]);
+    const [a, b, c] = await db.rows({});
+    expect(a!.aiGenerated).toBe(true);
+    expect(b!.aiGenerated).toBeNull();
+    expect(c).not.toHaveProperty("aiGenerated");
+  });
+});

@@ -33,6 +33,12 @@ export function publishVariant(post: Post, account: string): "voice" | "silent" 
   return typeof v === "string" ? v : (v[account] ?? "voice");
 }
 
+// Whether what an account publishes contains AI-generated media: an image from an image_prompt (any slide, segment or
+// Story image), or the AI narration of a Reel published with voice. A real photo, rendered text and music are not.
+export function hasAiMedia(post: Post, account: string): boolean {
+  return imageJobs(post).length > 0 || (post.type === "reel" && publishVariant(post, account) === "voice");
+}
+
 // Text of the Reel closing card (the account CTA), or null when the card is off (`reel.cta_card: false`) or the post is not a Reel.
 export function ctaCardFor(post: Post, account: string): string | null {
   if (post.type !== "reel" || post.reel.cta_card === false) return null;

@@ -128,3 +128,37 @@ describe("InstagramGraph host by login mode", () => {
     expect(new URL(h.urls[0]!).origin + new URL(h.urls[0]!).pathname).toBe("https://graph.instagram.com/refresh_access_token");
   });
 });
+
+describe("AI disclosure (is_ai_generated)", () => {
+  function bodies() {
+    const seen: Record<string, string>[] = [];
+    const fetchFn = (async (_url: string, init?: RequestInit) => {
+      seen.push(Object.fromEntries(new URLSearchParams(String(init?.body ?? ""))));
+      return new Response(JSON.stringify({ id: "cont" }));
+    }) as unknown as typeof fetch;
+    return { seen, g: new InstagramGraph(fetchFn) };
+  }
+
+  it("sends is_ai_generated=true on an image, a carousel parent, a Reel and a Story when asked", async () => {
+    const { seen, g } = bodies();
+    await g.createImage("90", TOKEN, { imageUrl: "https://m/a.jpg", caption: "c", aiGenerated: true });
+    await g.createCarousel("90", TOKEN, { children: ["1", "2"], caption: "c", aiGenerated: true });
+    await g.createReel("90", TOKEN, { videoUrl: "https://m/a.mp4", caption: "c", aiGenerated: true });
+    await g.createStory("90", TOKEN, { imageUrl: "https://m/s.jpg", aiGenerated: true });
+    expect(seen.map((b) => b.is_ai_generated)).toEqual(["true", "true", "true", "true"]);
+    expect(seen[1]).toEqual({ media_type: "CAROUSEL", children: "1,2", caption: "c", is_ai_generated: "true" });
+    expect(seen[2]).toMatchObject({ media_type: "REELS", video_url: "https://m/a.mp4", is_ai_generated: "true" });
+    expect(seen[3]).toEqual({ media_type: "STORIES", image_url: "https://m/s.jpg", is_ai_generated: "true" });
+  });
+
+  it("leaves the parameter out when not asked or false, and never puts it on a carousel child", async () => {
+    const { seen, g } = bodies();
+    await g.createImage("90", TOKEN, { imageUrl: "https://m/a.jpg", caption: "c" });
+    await g.createCarousel("90", TOKEN, { children: ["1"], caption: "c", aiGenerated: false });
+    await g.createReel("90", TOKEN, { videoUrl: "https://m/a.mp4", caption: "c", aiGenerated: false });
+    await g.createStory("90", TOKEN, { imageUrl: "https://m/s.jpg" });
+    await g.createCarouselItem("90", TOKEN, "https://m/a.jpg");
+    expect(seen.every((b) => !("is_ai_generated" in b))).toBe(true);
+    expect(seen[4]).toEqual({ image_url: "https://m/a.jpg", is_carousel_item: "true" });
+  });
+});

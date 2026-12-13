@@ -97,25 +97,27 @@ export class InstagramGraph {
     return body.id;
   }
 
-  createImage(igUserId: string, token: string, o: { imageUrl: string; caption: string }) {
-    return this.create(igUserId, token, { image_url: o.imageUrl, caption: o.caption });
+  createImage(igUserId: string, token: string, o: { imageUrl: string; caption: string; aiGenerated?: boolean }) {
+    return this.create(igUserId, token, { image_url: o.imageUrl, caption: o.caption, ...aiFlag(o.aiGenerated) });
   }
 
+  /** A carousel child never carries `is_ai_generated`: Meta answers with an error. The parent does (`createCarousel`). */
   createCarouselItem(igUserId: string, token: string, imageUrl: string) {
     return this.create(igUserId, token, { image_url: imageUrl, is_carousel_item: "true" });
   }
 
-  createCarousel(igUserId: string, token: string, o: { children: string[]; caption: string }) {
-    return this.create(igUserId, token, { media_type: "CAROUSEL", children: o.children.join(","), caption: o.caption });
+  createCarousel(igUserId: string, token: string, o: { children: string[]; caption: string; aiGenerated?: boolean }) {
+    return this.create(igUserId, token, { media_type: "CAROUSEL", children: o.children.join(","), caption: o.caption, ...aiFlag(o.aiGenerated) });
   }
 
-  createReel(igUserId: string, token: string, o: { videoUrl: string; caption: string; coverUrl?: string }) {
+  createReel(igUserId: string, token: string, o: { videoUrl: string; caption: string; coverUrl?: string; aiGenerated?: boolean }) {
     return this.create(igUserId, token, {
       media_type: "REELS",
       video_url: o.videoUrl,
       caption: o.caption,
       share_to_feed: "true",
       ...(o.coverUrl ? { cover_url: o.coverUrl } : {}),
+      ...aiFlag(o.aiGenerated),
     });
   }
 
@@ -126,8 +128,8 @@ export class InstagramGraph {
    * from the same `GET` as the other types. Same parameters on both hosts.
    * https://developers.facebook.com/docs/instagram-platform/content-publishing (Story posts)
    */
-  createStory(igUserId: string, token: string, media: { imageUrl: string }) {
-    return this.create(igUserId, token, { media_type: "STORIES", image_url: media.imageUrl });
+  createStory(igUserId: string, token: string, media: { imageUrl: string; aiGenerated?: boolean }) {
+    return this.create(igUserId, token, { media_type: "STORIES", image_url: media.imageUrl, ...aiFlag(media.aiGenerated) });
   }
 
   async status(containerId: string, token: string): Promise<ContainerStatus> {
@@ -219,6 +221,17 @@ export class InstagramGraph {
     }
     return { accessToken: body.access_token, expiresInSeconds: body.expires_in };
   }
+}
+
+/**
+ * `is_ai_generated=true`: self-disclosure of AI usage in the media (Instagram shows the "AI info" label). Optional and
+ * only ever sent as `true`; left out otherwise. Not available on carousel children, only on the carousel container.
+ * Same parameter with Instagram Login and Unified login.
+ *   https://developers.facebook.com/docs/instagram-platform/content-publishing (AI disclosure)
+ *   https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+ */
+function aiFlag(aiGenerated: boolean | undefined): Record<string, string> {
+  return aiGenerated ? { is_ai_generated: "true" } : {};
 }
 
 /** `{ data: [{ name, ... }] }` to `{ name: number }`, reading each value with `pick`. Titles and descriptions are localized and never used. */

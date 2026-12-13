@@ -41,13 +41,16 @@ async function createContainer(post: QueueRow, token: Token, deps: PublishDeps):
   const cover = post.cover ? urls[post.media.length] : undefined;
   const id = token.igUserId;
   const t = token.accessToken;
+  // Set by the enqueue (migration 0008); null or absent (an older CLI or database) sends nothing, as before.
+  const aiGenerated = post.aiGenerated === true;
   // Before the single-image branch: a Story has one image too.
-  if (post.type === "story") return graph.createStory(id, t, { imageUrl: media[0]! });
-  if (post.type === "reel") return graph.createReel(id, t, { videoUrl: media[0]!, caption: post.caption, coverUrl: cover });
-  if (media.length === 1) return graph.createImage(id, t, { imageUrl: media[0]!, caption: post.caption });
+  if (post.type === "story") return graph.createStory(id, t, { imageUrl: media[0]!, aiGenerated });
+  if (post.type === "reel") return graph.createReel(id, t, { videoUrl: media[0]!, caption: post.caption, coverUrl: cover, aiGenerated });
+  if (media.length === 1) return graph.createImage(id, t, { imageUrl: media[0]!, caption: post.caption, aiGenerated });
+  // The children never carry the flag (Meta refuses it there); the carousel container does.
   const children: string[] = [];
   for (const url of media) children.push(await graph.createCarouselItem(id, t, url));
-  return graph.createCarousel(id, t, { children, caption: post.caption });
+  return graph.createCarousel(id, t, { children, caption: post.caption, aiGenerated });
 }
 
 export async function processPost(post: QueueRow, token: Token | undefined, deps: PublishDeps): Promise<Outcome> {
@@ -68,7 +71,7 @@ export async function processPost(post: QueueRow, token: Token | undefined, deps
       if (post.type === "story" && post.publishMode === "manual") log("story_fallback", { post: post.postId, account: post.account, fallbackAt: post.fallbackAt ?? null });
       containerId = await createContainer(post, token, deps);
       await db.setContainer(ref, containerId); // before any wait: if the run dies, the next one resumes
-      log("container_created", { post: post.postId, account: post.account, type: post.type });
+      log("container_created", { post: post.postId, account: post.account, type: post.type, aiGenerated: post.aiGenerated === true });
     }
 
     for (let poll = 0; ; poll++) {

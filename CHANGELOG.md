@@ -8,11 +8,11 @@ How a release is cut: see [Releasing](docs/releasing.md).
 
 ### You need to do
 
-(none yet)
+- Run migration `0008_ai_disclosure.sql` (`npx weekpost upgrade --apply` runs it first; or `npx weekpost setup --apply --only=db.migrate`) before your next `enqueue`, which writes the new column. It only adds a column, so the previous Worker and CLI keep running. Posts already queued go out without the AI label until their week is enqueued again.
 
 ### Improvements
 
-(none yet)
+- AI label on Instagram: posts with AI-generated media (an image from an `image_prompt`, or a Reel published with AI narration) are now published with Meta's `is_ai_generated` flag, so Instagram can label them. On a carousel it goes on the carousel only, never on its slides. It is on by default; `media.aiDisclosure: false` in the config turns it off, and disclosure is then your responsibility. The "Illustrative images." caption line is unchanged. See [AI label](docs/operate.md#ai-label).
 
 ## 0.2.0 - 2026-12-12
 

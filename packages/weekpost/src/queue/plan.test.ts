@@ -538,6 +538,35 @@ describe("planUpserts: rows written by a newer commit", () => {
 
 // A post whose time has passed is not queued (it would go out at once, in a burst): it is skipped with a warning
 // instead of failing the run, because one such post must not hold the rest of the week back.
+describe("AI disclosure", () => {
+  it("marks a post with AI-generated media and leaves a text-only Story unmarked", () => {
+    const rows = plan().rows;
+    expect(rows.map((r) => [`${r.postId}/${r.account}`, r.aiGenerated])).toEqual([
+      ["2026-10-12-carousel-a/en", true], ["2026-10-12-carousel-a/a", true], ["2026-10-13-story-a/en", false],
+    ]);
+  });
+
+  it("marks nothing when media.aiDisclosure is false", () => {
+    const off = parseConfig({ ...testConfig(), media: { aiDisclosure: false } }).config;
+    const posts = load(off);
+    const { manifest, hashes } = manifestFor(posts, off);
+    expect(planWeek({ week: "2026-W42", posts, manifest, fileHashes: hashes, config: off }).rows.every((r) => r.aiGenerated === false)).toBe(true);
+  });
+
+  it("updates a queued row whose flag differs or was never recorded, keeping its time, and skips a database without the column", () => {
+    const rows = () => plan().rows;
+    const past = { now: new Date("2026-10-12T20:00:00Z"), allowPast: false }; // the carousel time has passed
+    for (const aiGenerated of [null, false]) {
+      const r = planUpserts(rows(), [existing({ aiGenerated })], undefined, past);
+      expect(r.update.map((x) => [x.postId, x.aiGenerated, x.publishAt])).toEqual([["2026-10-12-carousel-a", true, rows()[0].publishAt]]);
+    }
+    const before0008 = existing();
+    delete before0008.aiGenerated;
+    expect(planUpserts(rows(), [before0008]).skipped).toEqual([{ key: "2026-10-12-carousel-a/en", reason: "already queued, unchanged" }]);
+    expect(planUpserts(rows(), [existing()]).skipped).toEqual([{ key: "2026-10-12-carousel-a/en", reason: "already queued, unchanged" }]);
+  });
+});
+
 describe("planUpserts: publish times in the past", () => {
   const rows = () => plan().rows; // carousel en 11:00Z, carousel a 08:30Z (12 Oct), Story en 07:00Z (13 Oct)
   const NOW = new Date("2026-10-12T20:00:00Z"); // the two carousels are past, the Story is not

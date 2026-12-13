@@ -45,6 +45,11 @@ export interface QueueRow {
   publishMode?: PublishMode;
   /** For a manual Story: the instant after which the Worker may publish it without the link sticker. Absent before migration 0007. */
   fallbackAt?: string | null;
+  /**
+   * Whether the Worker discloses AI-generated media to Instagram (`is_ai_generated`). Null: not recorded (written by an
+   * older CLI), nothing is sent. Absent on a database before migration 0008.
+   */
+  aiGenerated?: boolean | null;
 }
 
 /** Which commit wrote a row; set by the enqueue so a stale run can tell what is newer than itself. */
@@ -54,6 +59,8 @@ export type NewRow = Pick<
   QueueRow,
   "postId" | "account" | "type" | "week" | "publishAt" | "caption" | "media" | "cover" | "link" | "contentHash" | "mediaHash"
 > & Partial<SourceStamp> & {
+  /** Set by the enqueue (migration 0008). Left out, the column is not written. */
+  aiGenerated?: boolean;
   /** A manual Story enters as `manual`; an auto Story as `scheduled`. Default: `scheduled`. */
   status?: "scheduled" | "manual";
   /** Left out, the database decides: `manual` for a Story, `auto` for the rest. */
@@ -106,7 +113,7 @@ export interface OperatorDb {
    * Without `mode` it never writes the status or the mode, so a `failed` row stays failed.
    */
   updateContent(
-    k: Key, c: Pick<NewRow, "caption" | "publishAt" | "media" | "cover" | "link" | "contentHash" | "mediaHash" | "status" | "publishMode" | "fallbackAt"> & Partial<SourceStamp>,
+    k: Key, c: Pick<NewRow, "caption" | "publishAt" | "media" | "cover" | "link" | "contentHash" | "mediaHash" | "aiGenerated" | "status" | "publishMode" | "fallbackAt"> & Partial<SourceStamp>,
     opts?: { revive?: boolean; mode?: ModeSwitch },
   ): Promise<void>;
   /** Returns the previous status. Refuses `publishing` and `published`. `stamp` records the commit that canceled it. */

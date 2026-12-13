@@ -116,13 +116,16 @@ function toRow(r: Raw): QueueRow {
     canceledBy: (r.canceled_by as QueueRow["canceledBy"]) ?? null,
     ...(r.publish_mode === "auto" || r.publish_mode === "manual" ? { publishMode: r.publish_mode } : {}),
     ...("fallback_at" in r ? { fallbackAt: (r.fallback_at as string | null) ?? null } : {}),
+    ...("ai_generated" in r ? { aiGenerated: typeof r.ai_generated === "boolean" ? r.ai_generated : null } : {}),
   };
 }
 
 const stampColumns = (c: Partial<SourceStamp>) => ({ source_commit: c.sourceCommit ?? null, source_committed_at: c.sourceCommittedAt ?? null });
 
-const contentColumns = (c: Pick<NewRow, "caption" | "publishAt" | "media" | "cover" | "link" | "contentHash" | "mediaHash"> & Partial<SourceStamp>) => ({
+// `ai_generated` (migration 0008) is written only when the caller names it, so a caller that does not know it never clears it.
+const contentColumns = (c: Pick<NewRow, "caption" | "publishAt" | "media" | "cover" | "link" | "contentHash" | "mediaHash" | "aiGenerated"> & Partial<SourceStamp>) => ({
   publish_at: c.publishAt, caption: c.caption, media: c.media, cover: c.cover, link: c.link, content_hash: c.contentHash, media_hash: c.mediaHash,
+  ...(c.aiGenerated !== undefined ? { ai_generated: c.aiGenerated } : {}),
   ...stampColumns(c),
 });
 
@@ -246,8 +249,10 @@ export function supabaseDb(url: string, key: string, fetchFn: Fetch = fetch): Db
       if (!rows.length) return;
       // PostgREST needs the same keys in every object of the array, so `status` and `publish_mode` are always sent.
       // `fallback_at` is sent only when every row names it: the upsert would otherwise reset a deadline set by weekpost_story_fallback_now.
+      // `ai_generated` likewise: sent for every row when one row names it (an unnamed one is sent as null, not recorded).
       const withFallback = rows.every((r) => r.fallbackAt !== undefined);
-      const body = rows.map((r) => ({ post_id: r.postId, account: r.account, type: r.type, week: r.week, status: r.status ?? "scheduled", publish_mode: r.publishMode ?? null, ...(withFallback ? { fallback_at: r.fallbackAt } : {}), ...contentColumns(r) }));
+      const withAi = rows.some((r) => r.aiGenerated !== undefined);
+      const body = rows.map((r) => ({ post_id: r.postId, account: r.account, type: r.type, week: r.week, status: r.status ?? "scheduled", publish_mode: r.publishMode ?? null, ...(withFallback ? { fallback_at: r.fallbackAt } : {}), ...contentColumns(r), ...(withAi ? { ai_generated: r.aiGenerated ?? null } : {}) }));
       // Upsert by the key: a post that moved to another week keeps its (post_id, account) and would answer 409 otherwise.
       // The SQL trigger refuses to rewrite a row that is publishing or published, and to change its status (migration 0003),
       // so an upsert that races a publisher fails instead of reopening the post.

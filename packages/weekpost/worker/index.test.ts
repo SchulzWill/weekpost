@@ -25,6 +25,34 @@ describe("scheduled handler", () => {
     expect(logs.find(([e]) => e === "subrequests")![1].total).toBe(urls.length);
   });
 
+  it("sends is_ai_generated=true to Meta for a claimed row with ai_generated, on the carousel parent only", async () => {
+    const row = {
+      post_id: "2026-10-26-c", account: "en", type: "carousel", week: "2026-W44", publish_at: "2026-10-26T12:00:00Z", caption: "hi",
+      media: ["2026-W44/c/en/1.jpg", "2026-W44/c/en/2.jpg"], cover: null, link: null, status: "publishing", attempts: 1,
+      container_id: null, media_id: null, publish_mode: "auto", fallback_at: null, ai_generated: true,
+    };
+    const meta: Record<string, string>[] = [];
+    let n = 0;
+    const fetchMock = (async (u: string, init?: RequestInit) => {
+      const url = new URL(String(u));
+      const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
+      if (url.host === "graph.instagram.com") {
+        if (url.pathname.endsWith("/media")) meta.push(Object.fromEntries(new URLSearchParams(String(init?.body ?? ""))));
+        return json({ id: `m${++n}`, status_code: "FINISHED", permalink: "https://www.instagram.com/p/x/" });
+      }
+      if (url.pathname.endsWith("/weekpost_tokens")) return json([{ account: "en", ig_user_id: "90", access_token: "t".repeat(30), expires_at: null, refreshed_at: "2026-10-01T00:00:00Z", login: "instagram" }]);
+      if (url.pathname.endsWith("/rpc/weekpost_claim")) return json([row]);
+      if (url.pathname.includes("/storage/v1/object/sign")) {
+        const paths = (JSON.parse(String(init?.body)) as { paths: string[] }).paths;
+        return json(paths.map((p) => ({ path: p, signedURL: `/object/sign/b/${p}?token=x` })));
+      }
+      return json([]);
+    }) as unknown as typeof fetch;
+    const out = await runFromEnv({ ...env, WEEKPOST_REFRESH_TOKENS: "false" }, fetchMock, () => {});
+    expect(out.outcomes).toEqual(["published"]);
+    expect(meta.map((b) => [b.is_carousel_item ?? b.media_type, b.is_ai_generated])).toEqual([["true", undefined], ["true", undefined], ["CAROUSEL", "true"]]);
+  });
+
   it("a run that throws becomes an ERROR_run log, not an exception", async () => {
     const pending: Promise<unknown>[] = [];
     await worker.scheduled({ cron: "*/5 * * * *" }, { WEEKPOST_SUPABASE_URL: "", WEEKPOST_SUPABASE_KEY: "" }, { waitUntil: (p) => pending.push(p) });

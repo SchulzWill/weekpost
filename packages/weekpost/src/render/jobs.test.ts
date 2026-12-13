@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Post } from "../content/post.ts";
-import { imageJobs, ctaCardFor, musicFor, musicPath, publishVariant, realImageFile } from "./jobs.ts";
+import { imageJobs, ctaCardFor, hasAiMedia, musicFor, musicPath, publishVariant, realImageFile } from "./jobs.ts";
 
 const base = {
   date: "2026-10-12", accounts: ["a", "b"], times: { a: "11:00", b: "15:00" }, pillar: "sazonal",
@@ -100,5 +100,30 @@ describe("musicPath", () => {
     expect(musicPath(project, "calm")).toBe(join(project, "assets", "music", "calm.mp3"));
     expect(musicPath(project, "calm.mp3")).toBe(join(project, "assets", "music", "calm.mp3"));
     expect(() => musicPath(project, "other")).toThrow(/no file named "other"/);
+  });
+});
+
+describe("hasAiMedia", () => {
+  const photo = { text: {}, image_file: "photo.jpg", seconds: 4 };
+  const prompt = { text: {}, image_prompt: "A", seconds: 4 };
+  const reel = (segments: unknown[], extra: Record<string, unknown> = {}) =>
+    ({ ...base, id: "r", type: "reel", reel: { segments, narration: {}, ...extra } }) as unknown as Post;
+  const story = (s: Record<string, unknown>) => ({ ...base, id: "s", type: "story", story: { text: {}, ...s } }) as unknown as Post;
+
+  it("is true for a carousel (every slide comes from an image prompt)", () => {
+    const post = { ...base, id: "c", type: "carousel", slides: [{ kicker: {}, title: {}, sub: {}, dark: true, image_prompt: "A" }] } as unknown as Post;
+    expect(hasAiMedia(post, "a")).toBe(true);
+  });
+
+  it("is true for a Reel with a generated image or AI narration, per account", () => {
+    expect(hasAiMedia(reel([photo, prompt], { variant: "silent" }), "a")).toBe(true);
+    expect(hasAiMedia(reel([photo]), "a")).toBe(true); // the narration
+    expect(hasAiMedia(reel([photo], { variant: { a: "silent" } }), "a")).toBe(false); // real photo, no voice
+    expect(hasAiMedia(reel([photo], { variant: { a: "silent" } }), "b")).toBe(true);
+  });
+
+  it("is true for a Story with an image prompt, false for a text-only Story", () => {
+    expect(hasAiMedia(story({ image_prompt: "A" }), "a")).toBe(true);
+    expect(hasAiMedia(story({}), "a")).toBe(false);
   });
 });
