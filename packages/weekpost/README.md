@@ -13,6 +13,8 @@ Instagram only. Needs your own Meta app, Supabase, Cloudflare and an OpenRouter 
 </p>
 
 ```sh
+npm init -y   # only if there is no package.json yet
+npm pkg set allowScripts.ffmpeg-static=true --json   # lets npm 12+ download ffmpeg, which Reels need
 npm i -D weekpost
 npx playwright install chromium
 npx weekpost init

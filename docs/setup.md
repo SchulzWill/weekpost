@@ -34,11 +34,12 @@ weekpost is an npm package, and the template that `init` copies ships inside it.
 ```sh
 mkdir my-brand-social && cd my-brand-social
 git init && npm init -y
+npm pkg set allowScripts.ffmpeg-static=true --json
 npm i -D weekpost
 npx playwright install chromium
 ```
 
-You may see a warning that lists esbuild, ffmpeg-static or fsevents as packages with install scripts. The install works without approving anything.
+The `npm pkg set` line approves the install script of `ffmpeg-static`, which downloads the ffmpeg that Reels need: from npm 12 on, npm skips dependency install scripts that `package.json` does not approve. `init` adds the same entry if it is missing; commit `package.json` so CI gets ffmpeg too. npm may still list esbuild or fsevents as packages with install scripts: weekpost works without them, so leave them as they are. If you installed without that line and `npx weekpost doctor` says ffmpeg is missing, run `npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static`.
 
 The local secrets file is named after the folder and a short hash of its full path, like `~/.config/weekpost/my-brand-social-1a2b3c4d.env`, so two folders with the same name never share secrets.
 

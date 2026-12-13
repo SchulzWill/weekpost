@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { testBrand } from "../../test/fixtures/brand.ts";
-import { backgroundArgs, captionCues, chromeHtml, coverSecond, CTA_CARD_SECONDS, ctaCardHtml, cueHtml, mediaDuration, parseDuration, reelArgs, reelOverlays, runFfmpeg, ffmpegBin, SAFE, SIDE, segmentTextHtml, timeline, ZOOM_SCALE } from "./reel.ts";
+import { backgroundArgs, captionCues, chromeHtml, coverSecond, CTA_CARD_SECONDS, ctaCardHtml, cueHtml, mediaDuration, parseDuration, reelArgs, reelOverlays, runFfmpeg, SAFE, SIDE, segmentTextHtml, timeline, ZOOM_SCALE } from "./reel.ts";
+import { ffmpegBin } from "./ffmpeg.ts";
 
 describe("timeline", () => {
   it("chains the segments by their seconds", () => {

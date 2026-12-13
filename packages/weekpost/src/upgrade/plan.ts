@@ -8,6 +8,8 @@ import { ConfigError } from "../config/parse.ts";
 import type { WeekpostConfig } from "../config/schema.ts";
 import { checkContent } from "../content/load.ts";
 import type { Issue } from "../content/post.ts";
+import { FFMPEG_FIX } from "../render/ffmpeg.ts";
+import { readPackageJson } from "../setup/allowScripts.ts";
 import { MIGRATIONS_DIR, pendingAfter, readMigrations } from "../setup/migrate.ts";
 import { planSteps, schemaVersion, type StepReport } from "../setup/probes.ts";
 import { spawnRunner, type Runner } from "../setup/runner.ts";
@@ -43,6 +45,8 @@ export type UpgradePlan = {
   steps: StepReport[] | null;
   /** The last upgrade changed the files but the Worker was not deployed. */
   deployPending: boolean;
+  /** add: package.json gets `"allowScripts": {"ffmpeg-static": true}` (counted in `toChange`); ok: nothing to do there. */
+  packageJson: "add" | "ok";
 };
 
 export type PlanDeps = {
@@ -231,7 +235,7 @@ export async function planUpgradeFull(projectRoot: string, deps: PlanDeps = {}):
   const templateRoot = deps.templateRoot ?? TEMPLATE_DIR;
   const blockers: Blocker[] = [];
   const warnings: string[] = [];
-  const plan: UpgradePlan = { blocked: false, installed, lockVersion: null, blockers, warnings, content: null, migrations: null, files: null, unchanged: 0, toChange: 0, steps: null, deployPending: false };
+  const plan: UpgradePlan = { blocked: false, installed, lockVersion: null, blockers, warnings, content: null, migrations: null, files: null, unchanged: 0, toChange: 0, steps: null, deployPending: false, packageJson: "ok" };
 
   // 1. The lock against the installed version.
   const read = readLock(projectRoot);
@@ -282,6 +286,20 @@ export async function planUpgradeFull(projectRoot: string, deps: PlanDeps = {}):
     plan.files = files;
     plan.unchanged = unchanged;
     plan.toChange = files.filter((f) => f.state !== "record").length;
+  }
+
+  // package.json is yours, but npm 12 does not download ffmpeg without this approval in it: the upgrade adds just that.
+  const pkg = readPackageJson(projectRoot);
+  const pkgUnsafe = unsafePath(projectRoot, "package.json");
+  if (pkg.state === "missing" && !pkgUnsafe) {
+    plan.packageJson = "add";
+    plan.toChange++;
+  } else if (pkg.state === "missing" || pkg.state === "invalid") {
+    warnings.push(`package.json ${pkg.state === "invalid" ? "is not valid JSON" : pkgUnsafe}, so the upgrade cannot add the ffmpeg-static approval that Reels need. Add it yourself: ${FFMPEG_FIX}`);
+  } else if (pkg.state === "denied") {
+    warnings.push(`package.json denies the ffmpeg-static install script ("ffmpeg-static": false in allowScripts), so ffmpeg is not downloaded and Reels fail. The upgrade leaves your choice alone; to allow it: ${FFMPEG_FIX}`);
+  } else if (pkg.state === "absent") {
+    warnings.push('no package.json in this folder. The package.json that installs weekpost needs "allowScripts": {"ffmpeg-static": true}, or npm 12 does not download ffmpeg and Reels fail');
   }
 
   // 2a. Nothing to write may be, or sit inside, a symbolic link.
