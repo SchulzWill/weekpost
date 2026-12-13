@@ -1,12 +1,18 @@
 # weekpost
 
-Your coding agent writes a week of Instagram posts in a pull request. You approve the exact preview once. A worker in your own account publishes it on schedule.
-
-For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram (Stories too, if you set them to `auto`; see [Stories](docs/operate.md#stories)). About ten minutes of review and under a dollar of AI media per week.
-
+[![npm](https://img.shields.io/npm/v/weekpost.svg)](https://www.npmjs.com/package/weekpost)
+[![Node >=22](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://nodejs.org)
 [![CI](https://github.com/SchulzWill/weekpost/actions/workflows/ci.yml/badge.svg)](https://github.com/SchulzWill/weekpost/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#what-exists-and-what-does-not)
+
+Your coding agent writes a week of Instagram posts in a pull request. You approve the exact preview once. A worker in your own account publishes it on schedule.
+
+For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram (Stories too, if you set them to `auto`; see [Stories](docs/operate.md#stories)). Under a dollar of AI media per week, at about three posts per week.
+
+**What you need to publish:** a professional Instagram account in a Meta business portfolio, your own Meta app with a public privacy-policy URL, free Supabase, Cloudflare and GitHub accounts, and an [OpenRouter](https://openrouter.ai) key for the images, narration and image check (pay per use, about US$2–3/month; OpenRouter is the only media provider today, and local models are not supported yet). Publishing needs a one-time setup. Your coding agent (Claude Code or Codex, with the bundled `setup-guide` skill) goes through it alongside you: it checks what is done and gives you the next step and the exact command, while you do the parts only a person can do: Meta's dashboards, the secrets and the commands that write (`setup --apply`, `token`, `first-post`). Trying the example needs no account.
+
+**Not for:** agencies managing client accounts (that needs Meta App Review and Business Verification), networks other than Instagram, or people who want a web UI.
 
 <p align="center">
   <img src="docs/assets/preview.png" alt="The weekpost preview of the example week: a carousel in two accounts, a Story and two Reels, each with its caption, and the week's cost at the top" width="560">
@@ -17,6 +23,7 @@ For developers who build with Claude Code or Codex and know they should post eve
 ## Why weekpost
 
 - **Your agent alone** writes captions, then stops. You still make the images, cut the Reel, record the voice-over and post at the right hour. weekpost does that part.
+- **Meta Business Suite** schedules for free, but you still make every image and Reel by hand, one post at a time.
 - **Buffer or Later** schedule what you already made. They do not write it or generate the media, and your content lives in their app, not in your repository.
 - **weekpost** keeps the week as a `posts.yaml` in a pull request. The agent drafts, you review the real media, and merging schedules it. Your keys, your accounts, no weekpost server.
 
@@ -24,7 +31,7 @@ You see the exact media before it ships, and the media that goes to the queue is
 
 ## Quick start
 
-Five minutes, no account, no key. This renders the example week with placeholder media. You need Node 22 or later.
+No account, no key. This renders the example week with placeholder media. You need Node 22 or later.
 
 ```sh
 git clone https://github.com/SchulzWill/weekpost.git
@@ -32,7 +39,7 @@ cd weekpost
 npm install
 npx playwright install chromium     # downloads about 150 MB the first time
 npx weekpost generate 2026-W45 --project=examples/horta-viva --fake-media
-open examples/horta-viva/out/2026-W45/index.html     # xdg-open on Linux
+open examples/horta-viva/out/2026-W45/index.html     # macOS; xdg-open on Linux
 ```
 
 What you will see:
@@ -41,6 +48,8 @@ What you will see:
 - **Gray and flat-colored placeholders instead of photos.** That is `--fake-media`: it swaps the images, the narration and the image check for local stand-ins, so nothing is paid and nothing is called. It is not a bug.
 - Each Reel shows two versions. The one labeled `voice · publishes` is the one that goes out, with the voice-over. The `silent` one is the version without narration, kept for accounts that choose it. With `--fake-media` the voice is silent audio.
 - `manifest.json` next to the page lists every file with its SHA-256 hash.
+
+On Windows, use WSL (untested).
 
 `generate` prints nothing for about 25 seconds before the first line. That is the render, not a hang.
 
@@ -79,11 +88,32 @@ flowchart LR
 | Topic sources for the agent (`sources pull`, `ideasFile`) | available |
 | Agent files for Claude Code and Codex | available; Claude Code is the one tested |
 | Weekly metrics report (`metrics`) | available; the `weekpost-metrics` Action posts it weekly as an issue, and the agent reading it is next |
-| Project upgrade (`upgrade --plan`, `upgrade --apply`) | available: see [Upgrading](#upgrading) |
+| Project upgrade (`upgrade --plan`, `upgrade --apply`) | available: see [docs/upgrading.md](docs/upgrading.md) |
 | Local image generation (ComfyUI) | not built |
 | Networks other than Instagram | not built |
 
 `npx weekpost` alone prints every command and its options.
+
+## Use it in your project
+
+Install weekpost from npm in your own repository:
+
+```sh
+cd /path/to/your-repo
+npm init -y   # only if there is no package.json yet
+npm pkg set allowScripts.ffmpeg-static=true --json   # lets npm 12+ download ffmpeg, which Reels need
+npm i -D weekpost
+npx playwright install chromium
+npx weekpost init
+```
+
+The `npm pkg set` line approves the install script of `ffmpeg-static`, which downloads the ffmpeg that Reels need: from npm 12 on, npm skips dependency install scripts that `package.json` does not approve. `init` adds the same entry if it is missing; commit `package.json` so CI gets ffmpeg too. npm may still list esbuild or fsevents as packages with install scripts: weekpost works without them, so leave them as they are.
+
+`init` asks for your brand, accounts and pillars, and copies the config, the Worker, the CI workflows and the agent skills into your repo. Then, in Claude Code or Codex, ask your agent to **run the `setup-guide` skill**. It walks you through the accounts and the first post. Prefer to do it yourself? Follow [docs/setup.md](docs/setup.md).
+
+Besides the accounts listed at the top, setup needs the [GitHub CLI](https://cli.github.com), logged in.
+
+Already set up? See [docs/upgrading.md](docs/upgrading.md).
 
 ## What it could cost
 
@@ -113,37 +143,6 @@ OpenRouter reported the real prices on a full run with a key: **US$0.82 and abou
 **A typical project** posts about 3 times a week, for example a carousel of 5 slides, a Reel of 4 segments and a Story: 10 images, about 300 narration characters. That is about US$0.60 estimated and US$0.50 to 0.55 in practice. A month is about US$2 to 3.
 
 Identical prompts and inputs come from the cache, so re-running a week costs nothing. A weekly cap stops the run when it is reached (`budget.weeklyUsd`, default US$5). Use an OpenRouter key with a credit limit. Other limits (Worker, Actions minutes) are in [docs/operate.md](docs/operate.md#limits).
-
-## Use it in your project
-
-Install weekpost from npm in your own repository:
-
-```sh
-cd /path/to/your-repo
-npm init -y   # only if there is no package.json yet
-npm pkg set allowScripts.ffmpeg-static=true --json   # lets npm 12+ download ffmpeg, which Reels need
-npm i -D weekpost
-npx playwright install chromium
-npx weekpost init
-```
-
-The `npm pkg set` line approves the install script of `ffmpeg-static`, which downloads the ffmpeg that Reels need: from npm 12 on, npm skips dependency install scripts that `package.json` does not approve. `init` adds the same entry if it is missing; commit `package.json` so CI gets ffmpeg too. npm may still list esbuild or fsevents as packages with install scripts: weekpost works without them, so leave them as they are.
-
-`init` asks for your brand, accounts and pillars, and copies the config, the Worker, the CI workflows and the agent skills into your repo. Then, in Claude Code or Codex, ask your agent to **run the `setup-guide` skill**. It walks you through the accounts and the first post. Prefer to do it yourself? Follow [docs/setup.md](docs/setup.md).
-
-To publish you need a free [Supabase](https://supabase.com) project, a free [Cloudflare](https://www.cloudflare.com) account, a professional (Business or Creator) Instagram account in a Meta business portfolio, with a Meta app of your own, an [OpenRouter](https://openrouter.ai) key, and the [GitHub CLI](https://cli.github.com).
-
-## Upgrading
-
-To move a project you already set up to a newer weekpost:
-
-```sh
-npm i -D weekpost@latest
-npx weekpost upgrade --plan      # shows what would change; writes nothing
-npx weekpost upgrade --apply     # you run this one, in a terminal
-```
-
-`--apply` runs four steps in order: the database migrations (it asks first; they cannot be undone), your files (written without asking, except files you edited or that weekpost removes; git can undo them), the lock (written without asking), then the Worker deploy (it asks first; it goes live). Afterwards, review with `git diff`, merge and then delete any `*.weekpost-new*` file (in a project created before this version git does not ignore them, so `git add -A` would commit them), then commit and open a pull request. The Worker goes live before your review; to review first, answer no to the deploy and run `npx weekpost setup --apply --only=worker.deploy` after merging. Your agent can run `--plan`, but not `--apply`. If you prefer to paste the SQL into Supabase yourself, use `--apply --print`. The full walkthrough is in [docs/upgrading.md](docs/upgrading.md).
 
 ## Documentation
 
@@ -181,6 +180,12 @@ Not yet. Media generation goes through OpenRouter today.
 
 **Can I use one Meta app for my clients?**
 No. Each person creates their own Meta app and uses it on accounts they own or manage. See step 4 of [docs/setup.md](docs/setup.md).
+
+## Meta
+
+weekpost is not affiliated with or endorsed by Meta. You create and operate your own Meta app, and you are responsible for complying with the [Meta Platform Terms](https://developers.facebook.com/terms/), [Developer Policies](https://developers.facebook.com/devpolicy/) and Instagram Community Guidelines. weekpost is meant for Instagram professional accounts you own or manage; serving other people's or businesses' accounts requires Advanced Access, App Review and Business Verification from Meta. Your app needs a public privacy policy URL and a way to honor data deletion requests.
+
+weekpost publishes from an app left in development mode, which Meta's documentation describes as meant for development. Meta's App Review table says Standard Access is enough for your own account, but that is not a promise: `first-post` checks that your post is public, and Meta can change these rules at any time. See step 4 of [docs/setup.md](docs/setup.md).
 
 ## Roadmap
 

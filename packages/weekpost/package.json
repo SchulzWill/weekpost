@@ -1,7 +1,7 @@
 {
   "name": "weekpost",
   "version": "0.2.0",
-  "description": "Your app's weekly social media, as code.",
+  "description": "Your coding agent writes a week of Instagram posts in a pull request. You approve the exact preview once. A worker in your own account publishes it on schedule.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -21,7 +21,12 @@
     "claude-code",
     "codex",
     "reels",
-    "scheduler"
+    "scheduler",
+    "instagram-api",
+    "content-calendar",
+    "github-actions",
+    "cloudflare-workers",
+    "supabase"
   ],
   "type": "module",
   "exports": {

@@ -1,6 +1,6 @@
 # Upgrading a project
 
-How to move a project you already set up to a newer weekpost. It usually takes a few minutes; longer if you edited generated files. Run step 3 yourself in a terminal.
+How to move a project you already set up to a newer weekpost. Run step 3 (`upgrade --apply`) yourself in a terminal.
 
 Before you start, read the "You need to do" part of every release between your version and the new one in the [CHANGELOG](../CHANGELOG.md).
 
