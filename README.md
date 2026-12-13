@@ -8,9 +8,9 @@
 
 Your coding agent writes a week of Instagram posts in a pull request. You approve the exact preview once. A worker in your own account publishes it on schedule.
 
-For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram (Stories too, if you set them to `auto`; see [Stories](docs/operate.md#stories)). About ten minutes of review and under a dollar of AI media per week, at about three posts per week.
+For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram (Stories too, if you set them to `auto`; see [Stories](docs/operate.md#stories)). Under a dollar of AI media per week, at about three posts per week.
 
-**What you need to publish:** a professional Instagram account in a Meta business portfolio, your own Meta app with a public privacy-policy URL, free Supabase, Cloudflare and GitHub accounts, and an OpenRouter key (pay per use, about US$2–3/month). First-time setup takes about three hours, mostly in Meta's dashboards. Trying the example takes five minutes and needs nothing.
+**What you need to publish:** a professional Instagram account in a Meta business portfolio, your own Meta app with a public privacy-policy URL, free Supabase, Cloudflare and GitHub accounts, and an [OpenRouter](https://openrouter.ai) key for the images, narration and image check (pay per use, about US$2–3/month; OpenRouter is the only media provider today, and local models are not supported yet). Publishing needs a one-time setup. Your coding agent (Claude Code or Codex, with the bundled `setup-guide` skill) goes through it alongside you: it checks what is done and gives you the next step and the exact command, while you do the parts only a person can do: Meta's dashboards, the secrets and the commands that write (`setup --apply`, `token`, `first-post`). Trying the example needs no account.
 
 **Not for:** agencies managing client accounts (that needs Meta App Review and Business Verification), networks other than Instagram, or people who want a web UI.
 
@@ -31,7 +31,7 @@ You see the exact media before it ships, and the media that goes to the queue is
 
 ## Quick start
 
-Five minutes, no account, no key. This renders the example week with placeholder media. You need Node 22 or later.
+No account, no key. This renders the example week with placeholder media. You need Node 22 or later.
 
 ```sh
 git clone https://github.com/SchulzWill/weekpost.git
@@ -107,7 +107,7 @@ npx weekpost init
 
 You may see a warning that lists esbuild, ffmpeg-static or fsevents as packages with install scripts. The install works without approving anything.
 
-`init` asks for your brand, accounts and pillars, and copies the config, the Worker, the CI workflows and the agent skills into your repo. Then, in Claude Code or Codex, ask your agent to **run the `setup-guide` skill**. It walks you through the accounts and the first post. Prefer to do it yourself? Follow [docs/setup.md](docs/setup.md). A first-timer needs about three hours, most of it creating accounts.
+`init` asks for your brand, accounts and pillars, and copies the config, the Worker, the CI workflows and the agent skills into your repo. Then, in Claude Code or Codex, ask your agent to **run the `setup-guide` skill**. It walks you through the accounts and the first post. Prefer to do it yourself? Follow [docs/setup.md](docs/setup.md).
 
 Besides the accounts listed at the top, setup needs the [GitHub CLI](https://cli.github.com), logged in.
 

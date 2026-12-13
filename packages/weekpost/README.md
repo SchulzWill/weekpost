@@ -2,9 +2,9 @@
 
 Your coding agent writes a week of Instagram posts in a pull request. You approve the exact preview once. A worker in your own account publishes it on schedule.
 
-For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram. About ten minutes of review and under a dollar of AI media per week, at about three posts per week.
+For developers who build with Claude Code or Codex and know they should post every week, but don't. The agent drafts the week's carousels, Reels and Stories from your brief. weekpost renders the images and voice-over, you check the real media and merge, and the week goes out without you opening Instagram. Under a dollar of AI media per week, at about three posts per week.
 
-Instagram only. Needs your own Meta app, Supabase, Cloudflare and an OpenRouter key (about US$2–3/month).
+Instagram only. Needs your own Meta app, Supabase, Cloudflare and an OpenRouter key (about US$2–3/month), plus a one-time setup that your coding agent goes through alongside you.
 
 > **Status:** pre-alpha. Node 22 or later.
 

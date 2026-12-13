@@ -2,7 +2,7 @@
 
 The guided setup, from an empty folder to a first public post. Back to the [README](../README.md).
 
-This is the guided path. If your agent is Claude Code or Codex, you can ask it to run the `setup-guide` skill instead. A first-timer who follows it in order should finish in about three hours, most of it creating accounts (allow extra time if you have no Meta business portfolio yet). Every command below is a `weekpost` subcommand; `npx weekpost` alone prints the list of commands and their options.
+This is the guided path. If your agent is Claude Code or Codex, you can ask it to run the `setup-guide` skill instead: it checks what is done and gives you the next step and the exact command, while you do the parts only a person can do (Meta's dashboards, the secrets at hidden prompts, and the commands that write, such as `setup --apply` and `token`). It is a one-time setup, and creating a Meta business portfolio, if you have none yet, is part of it. Every command below is a `weekpost` subcommand; `npx weekpost` alone prints the list of commands and their options.
 
 ### 1. Before you start
 
@@ -73,6 +73,8 @@ You create four accounts. Keep each value at hand; step 5 asks for them at hidde
 2. Run `npx wrangler@4 login` and approve in the browser.
 
 **OpenRouter** ([openrouter.ai](https://openrouter.ai))
+
+OpenRouter is the media provider: it generates the images and the narration and runs the image check. It is the only provider weekpost supports today; local models and other endpoints are not supported yet.
 
 1. Create an account and add a few dollars of credit.
 2. Settings, Keys: create an API key with a credit limit. Keep it for step 5.
