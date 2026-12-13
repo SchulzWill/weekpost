@@ -188,7 +188,7 @@ export async function runInit(args: string[], out: Out = console, cwd = process.
       checked === 0 ? "The config is valid." : "The check above lists what is left to fix. Replace the placeholder font and logo in assets/ with your own. If it says it cannot find module 'weekpost', install weekpost in this directory first (npm i -D weekpost).",
       `PRIVACY.md is a generic policy${answers.contact?.trim() ? "" : " (fill in <CONTACT>)"}: read it, publish it on a public page and give Meta that URL (docs/setup.md, step 4).`,
       "Next: edit weekpost.config.ts (brand colors, font, logo, and link.base if you kept the placeholder). If you have not yet, run `npx playwright install chromium`.",
-      "Heads up: installing weekpost downloads ffmpeg-static, about 44 MB.",
+      "Heads up: installing weekpost downloads ffmpeg-static (about 44 MB) once package.json approves it.",
       ...ffmpegNotes,
     ].join("\n"),
   );
@@ -207,7 +207,7 @@ function approveFfmpeg(dir: string, out: Out, status: () => FfmpegStatus): strin
   if (pkg.state === "invalid") return ["package.json is not valid JSON, so the ffmpeg-static approval was not added. Fix it, then run `npm pkg set allowScripts.ffmpeg-static=true --json`."];
   if (pkg.state === "missing") {
     writeFileSync(join(dir, "package.json"), withFfmpegApproved(pkg.text));
-    out.log(`added ${APPROVAL_NOTE}`);
+    out.log(`added ${APPROVAL_NOTE}. Commit it.`);
   }
   const s = status();
   if (s.ok) return [];

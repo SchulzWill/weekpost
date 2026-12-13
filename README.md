@@ -120,7 +120,8 @@ Install weekpost from npm in your own repository:
 
 ```sh
 cd /path/to/your-repo
-npm pkg set allowScripts.ffmpeg-static=true --json
+npm init -y   # only if there is no package.json yet
+npm pkg set allowScripts.ffmpeg-static=true --json   # lets npm 12+ download ffmpeg, which Reels need
 npm i -D weekpost
 npx playwright install chromium
 npx weekpost init
@@ -128,7 +129,7 @@ npx weekpost init
 
 The `npm pkg set` line approves the install script of `ffmpeg-static`, which downloads the ffmpeg that Reels need: from npm 12 on, npm skips dependency install scripts that `package.json` does not approve. `init` adds the same entry if it is missing; commit `package.json` so CI gets ffmpeg too. npm may still list esbuild or fsevents as packages with install scripts: weekpost works without them, so leave them as they are.
 
-`init` asks for your brand, accounts and pillars, and copies the config, the Worker, the CI workflows and the agent skills into your repo. Then, in Claude Code or Codex, ask your agent to **run the `setup-guide` skill**. It walks you through the accounts and the first post. Prefer to do it yourself? Follow [docs/setup.md](docs/setup.md). A first-timer needs about three hours, most of it creating accounts.
+`init` asks for your brand, accounts and pillars, and copies the config, the Worker, the CI workflows and the agent skills into your repo. Then, in Claude Code or Codex, ask your agent to **run the `setup-guide` skill**. It walks you through the accounts and the first post. Prefer to do it yourself? Follow [docs/setup.md](docs/setup.md).
 
 To publish you need a free [Supabase](https://supabase.com) project, a free [Cloudflare](https://www.cloudflare.com) account, a professional (Business or Creator) Instagram account in a Meta business portfolio, with a Meta app of your own, an [OpenRouter](https://openrouter.ai) key, and the [GitHub CLI](https://cli.github.com).
 

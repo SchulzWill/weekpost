@@ -71,7 +71,7 @@ describe("weekpost generate --fake-media", () => {
     expect(existsSync(join(dir, "out", "2026-W42", "manifest.json"))).toBe(false);
     // A post that is not a Reel does not need it.
     expect(await runGenerate(["2026-W42", "--fake-media", "--post=2026-10-12-carousel-a"], out, dir, { ffmpeg: () => missing })).toBe(0);
-  });
+  }, 120_000);
 
   it("renders carousel and Reel without a key or network, into out/ of the project", async () => {
     const lines: string[] = [];

@@ -4,7 +4,7 @@
 import { accessSync, constants, statSync } from "node:fs";
 import { createRequire } from "node:module";
 
-/** Approves the download script in package.json, then runs it. Works with any npm from 7 on, and overrides a denial. */
+/** Approves the download script in package.json, then runs it. Works with any npm from 7.20 on (where `npm pkg` appeared), and overrides a denial. */
 export const FFMPEG_FIX = "npm pkg set allowScripts.ffmpeg-static=true --json && npm rebuild ffmpeg-static";
 
 export type FfmpegStatus = { ok: true; path: string } | { ok: false; detail: string; fix: string };

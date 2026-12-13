@@ -268,7 +268,7 @@ export async function applyUpgrade(projectRoot: string, out: Out, deps: ApplyUpg
       const pkg = readPackageJson(projectRoot);
       if (pkg.state === "missing") {
         safeWrite(projectRoot, "package.json", Buffer.from(withFfmpegApproved(pkg.text)));
-        out.log('  updated package.json (added "allowScripts": {"ffmpeg-static": true}, so npm downloads ffmpeg for Reels)');
+        out.log('  updated package.json (added "allowScripts": {"ffmpeg-static": true}, so npm downloads ffmpeg for Reels). Commit it.');
       }
     }
     // Every generated file is recorded as the new version, also the ones you kept: the next upgrade then sees them as

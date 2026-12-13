@@ -536,13 +536,15 @@ describe("weekpost upgrade: the ffmpeg-static approval in package.json", () => {
     const plan = setup(dir, v2);
     await plan.run(["--plan"]);
     expect(plan.lines.join("\n")).toContain('merge    package.json  (adds "allowScripts": {"ffmpeg-static": true} to package.json');
+    // The plan writes nothing, so it does not say to commit.
+    expect(plan.lines.find((l) => l.startsWith("merge"))).not.toMatch(/Commit/);
 
     const t = setup(dir, v2);
     t.deps.ffmpeg = () => MISSING;
     expect(await t.run(["--apply"])).toBe(0);
     expect(JSON.parse(read(dir, "package.json"))).toEqual({ name: "p", devDependencies: { weekpost: "^0.2.0" }, allowScripts: { "ffmpeg-static": true } });
     const text = t.lines.join("\n");
-    expect(text).toContain("updated package.json");
+    expect(text).toContain("for Reels). Commit it.");
     // Approved now, so running the script again is the whole fix.
     expect(text).toContain("ffmpeg is missing, and Reels need it: npm did not run the ffmpeg-static install script. Fix: npm rebuild ffmpeg-static");
 

@@ -53,4 +53,4 @@ export function readPackageJson(projectRoot: string): PackageJsonState {
 }
 
 /** The line that says what was added to package.json (init and upgrade). */
-export const APPROVAL_NOTE = `"allowScripts": {"${FFMPEG_PKG}": true} to package.json, so npm runs the script that downloads ffmpeg for Reels (npm 12 skips dependency install scripts that package.json does not approve). Commit it`;
+export const APPROVAL_NOTE = `"allowScripts": {"${FFMPEG_PKG}": true} to package.json, so npm runs the script that downloads ffmpeg for Reels (npm 12 skips dependency install scripts that package.json does not approve)`;

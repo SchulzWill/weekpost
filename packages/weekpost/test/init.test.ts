@@ -140,6 +140,8 @@ describe("weekpost init", () => {
     expect(await runInit([dir, `--answers=${answersFile(ANSWERS)}`], c.out, process.cwd(), { ffmpeg: () => ({ ok: true, path: "/bin/ffmpeg" }) })).toBe(0);
     expect(readFileSync(join(dir, "package.json"), "utf8")).toBe('{\n    "name": "x",\n    "allowScripts": {\n        "sharp@1.0.0": true,\n        "ffmpeg-static": true\n    }\n}\n');
     expect(c.text()).toContain('added "allowScripts": {"ffmpeg-static": true} to package.json');
+    expect(c.text()).toContain("does not approve). Commit it.");
+    expect(c.text()).toContain("downloads ffmpeg-static (about 44 MB) once package.json approves it.");
     expect(c.text()).not.toContain("ffmpeg is missing");
   });
 
