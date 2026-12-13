@@ -58,7 +58,7 @@ The config holds no secret.
 
 ### 4. Create the accounts
 
-You create four accounts. Keep each value at hand; step 5 asks for them at hidden prompts and never accepts them as command arguments. Dashboards change their labels from time to time: if a name below is not on your screen, look for the closest one.
+Besides GitHub (step 1), you create four accounts here. Keep each value at hand; step 5 asks for them at hidden prompts and never accepts them as command arguments. Dashboards change their labels from time to time: if a name below is not on your screen, look for the closest one.
 
 **Supabase** ([supabase.com](https://supabase.com))
 
