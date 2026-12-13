@@ -144,7 +144,7 @@ Stories that weekpost posts (`auto`, or at the fallback time) count toward the a
 
 ## AI label
 
-weekpost tells Instagram when a post contains AI-generated media, so Instagram can show its AI label on the post. A post counts when it has an image generated from an `image_prompt` (any carousel slide, Reel segment or Story image), or when it is a Reel published with voice (the narration is an AI voice). A Reel with only a real photo published `silent`, or a Story without an `image_prompt`, is not marked. The Worker sends Meta's `is_ai_generated=true` with the post (on a carousel, only on the carousel itself, never on its slides).
+weekpost tells Instagram when a post contains AI-generated media, so Instagram can show its AI label on the post. A post counts when it has an image generated from an `image_prompt` (any carousel slide, Reel segment or Story image), or when it is a Reel published with voice (the narration is an AI voice). A Reel that uses only your own photo (`image_file` on its single segment, no `image_prompt`) and is published `silent`, or a Story without an `image_prompt`, is not marked. The Worker sends Meta's `is_ai_generated=true` with the post (on a carousel, only on the carousel itself, never on its slides).
 
 It is on by default. To turn it off, set it explicitly:
 
@@ -155,7 +155,7 @@ media: { aiDisclosure: false },
 
 With it off, weekpost does not tell Instagram, and disclosing AI-generated content there is your responsibility. The "Illustrative images." line at the end of the caption stays either way.
 
-The enqueue applies the setting. A change reaches posts already queued the next time their week is enqueued, as long as they are still `scheduled`, `manual` or `failed`. It needs migration `0008_ai_disclosure.sql` (`npx weekpost upgrade --apply`). Posts queued before the migration go out without the label until their week is enqueued again.
+The enqueue (the step that runs when you merge) applies the setting. A change reaches posts already queued the next time their week is enqueued, as long as they are still `scheduled`, `manual` or `failed`. To enqueue a week again, merge a change to that week's folder, or run the `weekpost-enqueue` workflow by hand with the number of the week's merged pull request (`gh workflow run weekpost-enqueue -f pr=<number>`); that works only while the pull request's preview artifact exists (30 days). It needs migration `0008_ai_disclosure.sql` (`npx weekpost upgrade --apply`). Without it, the enqueue on your next merge fails. Posts queued before the migration go out without the label until their week is enqueued again.
 
 ## Limits
 

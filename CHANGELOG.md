@@ -8,7 +8,7 @@ How a release is cut: see [Releasing](docs/releasing.md).
 
 ### You need to do
 
-- Run migration `0008_ai_disclosure.sql` (`npx weekpost upgrade --apply` runs it first; or `npx weekpost setup --apply --only=db.migrate`) before your next `enqueue`, which writes the new column. It only adds a column, so the previous Worker and CLI keep running. Posts already queued go out without the AI label until their week is enqueued again.
+- Run migration `0008_ai_disclosure.sql` (`npx weekpost upgrade --apply` runs it first; or `npx weekpost setup --apply --only=db.migrate`) before your next `enqueue` (the step that runs when you merge), which writes the new column. Without it, the enqueue on your next merge fails. It only adds a column, so the previous Worker and CLI keep running. Posts already queued go out without the AI label until their week is enqueued again (merge a change to that week, or run the `weekpost-enqueue` workflow by hand with the week's pull request number while its preview exists, 30 days); see [AI label](docs/operate.md#ai-label).
 
 ### Improvements
 
